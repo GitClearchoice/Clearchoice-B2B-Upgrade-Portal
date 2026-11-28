@@ -68,6 +68,8 @@ function Root() {
   return view === 'managers' ? <SiteManagers tabs={tabs} /> : <SiteBudgets key={reloadKey} tabs={tabs} />;
 }
 
+// "PO 4500123", but not "PO PO REQUIRED - …" / "PO NO PO REQUIRED - …".
+const poLabel = (po) => (/^(NO )?PO\b/i.test(po || '') ? po : `PO ${po}`);
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (iso) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -164,7 +166,7 @@ function Approvals({ items }) {
             <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
               <s-stack direction="block" gap="small-200">
                 <s-text type="strong">{a.site}</s-text>
-                <s-text color="subdued">{a.buyer} · {date(a.placed)} · PO {a.po}</s-text>
+                <s-text color="subdued">{a.buyer} · {date(a.placed)} · {poLabel(a.po)}</s-text>
                 <s-text>{money(a.goodsExGst)} ex GST</s-text>
               </s-stack>
               {a.reviewUrl ? <s-button href={a.reviewUrl} target="_blank" variant="primary">Review order</s-button> : <s-text />}
@@ -551,7 +553,7 @@ function Orders({ data, onSites }) {
             <s-stack direction="block" gap="small-300">
               <s-text type="strong">{date(o.placed)} · {money(o.goodsExGst)}</s-text>
               <s-text>{o.site}</s-text>
-              <s-text color="subdued">{o.so || o.reference} · PO {o.po} · {o.buyer}</s-text>
+              <s-text color="subdued">{o.so || o.reference} · {poLabel(o.po)} · {o.buyer}</s-text>
               <s-text color="subdued">{o.status}</s-text>
             </s-stack>
           </s-box>
