@@ -208,8 +208,9 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
     .filter((s) => !overOnly || isOver(s))
     .filter((s) => words.every((w) => `${s.name} ${s.code || ''}`.toLowerCase().includes(w)));
   return (
-    <s-section heading={`Budgets: ${data.quarter.label}`}>
+    <s-section heading={`Budgets: ${period(data.quarter.label).name}`}>
       <s-stack direction="block" gap="base">
+        <s-text color="subdued">{period(data.quarter.label).dates}</s-text>
         <Toggle
           summary={budgetSummary(data, () => { setOverOnly(true); setOpen(true); setShown(PAGE_SIZE); })}
           open={open}
@@ -493,12 +494,19 @@ function SiteSelect({ data, onSite }) {
   );
 }
 
+// "Q2 FY2027 (Oct–Dec 2026)" → heading "Q2 FY2027" with the dates on their own line, so headings fit on a phone.
+function period(label = '') {
+  const m = /^(.*?)\s*\((.*)\)$/.exec(label);
+  return m ? { name: m[1], dates: m[2] } : { name: label, dates: '' };
+}
+
 function Year({ data, loading, onFy, onSite }) {
   const y = data.year;
   const [open, setOpen] = useState(false); // collapsed on load, like Budgets and Order history
   return (
-    <s-section heading={`Year summary: ${y.label}`}>
+    <s-section heading={`Year summary: ${period(y.label).name}`}>
       <s-stack direction="block" gap="base">
+        <s-text color="subdued">{period(y.label).dates}</s-text>
         <Toggle summary={`${money(y.totals.budget)} budget · ${money(y.totals.ordered)} ordered`} open={open} onToggle={() => setOpen(!open)} showLabel="Show year" />
         {open && (<>
         <s-stack direction="inline" gap="base">
@@ -539,8 +547,9 @@ function Orders({ data, onSites }) {
     ? `${chosen.length} site${chosen.length === 1 ? '' : 's'}`
     : data.year.site ? data.sites.find((s) => s.id === data.year.site)?.name ?? '' : '';
   return (
-    <s-section heading={`Order history: ${data.year.label}${scope ? ` · ${scope}` : ''}`}>
+    <s-section heading={`Order history: ${period(data.year.label).name}`}>
       <s-stack direction="block" gap="base">
+        <s-text color="subdued">{period(data.year.label).dates}{scope ? ` · ${scope}` : ''}</s-text>
         <Toggle
           summary={`${data.orders.length}${data.orders.length === 200 ? '+' : ''} order${data.orders.length === 1 ? '' : 's'} · ${money(total)} ex GST`}
           open={open}
