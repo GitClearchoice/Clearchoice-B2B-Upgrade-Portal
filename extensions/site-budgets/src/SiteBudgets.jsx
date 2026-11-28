@@ -45,13 +45,26 @@ function Root() {
     shopify.navigation.addEventListener('currententrychange', onChange);
     return () => shopify.navigation.removeEventListener('currententrychange', onChange);
   }, []);
+  const [requesting, setRequesting] = useState(false);
+  const [requestMsg, setRequestMsg] = useState({ tone: '', text: '' });
+  const [reloadKey, setReloadKey] = useState(0); // reload the page data after a request (pending list)
   const tabs = (
-    <s-stack direction="inline" gap="base">
-      <s-button variant={view === 'budgets' ? 'primary' : 'secondary'} onClick={() => setView('budgets')}>Site budgets</s-button>
-      <s-button variant={view === 'managers' ? 'primary' : 'secondary'} onClick={() => setView('managers')}>Site managers</s-button>
+    <s-stack direction="block" gap="base">
+      <s-stack direction="inline" gap="base">
+        <s-button variant={view === 'budgets' ? 'primary' : 'secondary'} onClick={() => setView('budgets')}>Site budgets</s-button>
+        <s-button variant={view === 'managers' ? 'primary' : 'secondary'} onClick={() => setView('managers')}>Site managers</s-button>
+        <s-button variant="secondary" onClick={() => { setRequestMsg({ tone: '', text: '' }); setRequesting(!requesting); }}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
+      </s-stack>
+      {requestMsg.text && <s-banner tone={requestMsg.tone}>{requestMsg.text}</s-banner>}
+      {requesting && (
+        <RequestSite
+          onDone={(msg) => { setRequesting(false); setRequestMsg({ tone: 'success', text: msg }); setReloadKey(reloadKey + 1); }}
+          onError={(msg) => setRequestMsg({ tone: 'critical', text: msg })}
+        />
+      )}
     </s-stack>
   );
-  return view === 'managers' ? <SiteManagers tabs={tabs} /> : <SiteBudgets tabs={tabs} />;
+  return view === 'managers' ? <SiteManagers tabs={tabs} /> : <SiteBudgets key={reloadKey} tabs={tabs} />;
 }
 
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -166,7 +179,6 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
   const [open, setOpen] = useState(data.sites.length <= 5);
   const [search, setSearch] = useState('');
   const [importing, setImporting] = useState(false);
-  const [requesting, setRequesting] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Import: the CSV is read here and sent to the app, which checks every row before saving any.
@@ -203,9 +215,7 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
         <s-stack direction="inline" gap="base" justifyContent="end">
           {data.budgetsExportUrl && <s-button href={data.budgetsExportUrl} target="_blank" variant="secondary">Export CSV</s-button>}
           <s-button variant="secondary" onClick={() => setImporting(!importing)}>{importing ? 'Cancel import' : 'Import CSV'}</s-button>
-          <s-button variant="secondary" onClick={() => setRequesting(!requesting)}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
         </s-stack>
-        {requesting && <RequestSite onDone={(msg) => { setRequesting(false); onSaved(msg); }} onError={onError} />}
         <PendingRequests items={data.siteRequests || []} onDone={onSaved} onError={onError} />
         {importing && (
           <s-box padding="base" border="base" borderRadius="base">
