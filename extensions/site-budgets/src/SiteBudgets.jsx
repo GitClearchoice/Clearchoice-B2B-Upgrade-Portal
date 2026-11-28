@@ -201,12 +201,15 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
   }
   const [shown, setShown] = useState(PAGE_SIZE);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = data.sites.filter((s) => words.every((w) => `${s.name} ${s.code || ''}`.toLowerCase().includes(w)));
+  const [overOnly, setOverOnly] = useState(false);
+  const matches = data.sites
+    .filter((s) => !overOnly || isOver(s))
+    .filter((s) => words.every((w) => `${s.name} ${s.code || ''}`.toLowerCase().includes(w)));
   return (
     <s-section heading={`Budgets: ${data.quarter.label}`}>
       <s-stack direction="block" gap="base">
         <Toggle
-          summary={budgetSummary(data)}
+          summary={budgetSummary(data, () => { setOverOnly(true); setOpen(true); setShown(PAGE_SIZE); })}
           open={open}
           onToggle={() => setOpen(!open)}
           showLabel={`Show sites (${data.sites.length})`}
@@ -232,6 +235,12 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
           <s-button variant="secondary" disabled={loading} onClick={() => onQuarter(data.quarter.prev)}>‹ Previous quarter</s-button>
           <s-button variant="secondary" disabled={loading} onClick={() => onQuarter(data.quarter.next)}>Next quarter ›</s-button>
         </s-stack>
+        {overOnly && (
+          <s-banner tone="critical">
+            Showing only the sites over budget in {data.thisMonth.label}.{' '}
+            <s-link onClick={() => setOverOnly(false)}>Show all sites</s-link>
+          </s-banner>
+        )}
         {data.sites.length > 5 && (
           <s-text-field label="Search sites" value={search} onInput={(e) => { setSearch(e.currentTarget.value); setShown(PAGE_SIZE); }} />
         )}
@@ -338,12 +347,21 @@ function PendingRequests({ items, onDone, onError }) {
   );
 }
 
-function budgetSummary(data) {
+const isOver = (s) => s.now.budget != null && s.now.ordered > s.now.budget;
+
+// One-line budgets summary; "N over budget" is a link that opens the list showing just those sites.
+function budgetSummary(data, onShowOver) {
   const withBudget = data.sites.filter((s) => s.now.budget != null);
-  const over = withBudget.filter((s) => s.now.ordered > s.now.budget).length;
+  const over = data.sites.filter(isOver).length;
   const ordered = data.sites.reduce((t, s) => t + s.now.ordered, 0);
   const budget = withBudget.reduce((t, s) => t + s.now.budget, 0);
-  return `${data.sites.length} site${data.sites.length === 1 ? '' : 's'}${over ? ` · ${over} over budget` : ''} · ${money(ordered)}${budget ? ` of ${money(budget)}` : ''} ordered in ${data.thisMonth.label}`;
+  return (
+    <>
+      {`${data.sites.length} site${data.sites.length === 1 ? '' : 's'}`}
+      {over ? <> · <s-link onClick={onShowOver}>{`${over} over budget`}</s-link></> : null}
+      {` · ${money(ordered)}${budget ? ` of ${money(budget)}` : ''} ordered in ${data.thisMonth.label}`}
+    </>
+  );
 }
 
 function Site({ site, data, onSaved, onError }) {
