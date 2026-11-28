@@ -149,7 +149,7 @@ function SiteBudgets({ tabs }) {
 function Toggle({ summary, open, onToggle, showLabel, hideLabel = 'Hide' }) {
   return (
     <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
-      <s-text type="strong">{summary}</s-text>
+      {typeof summary === 'string' ? <s-text type="strong">{summary}</s-text> : summary}
       <s-link onClick={onToggle}>{open ? hideLabel : showLabel}</s-link>
     </s-grid>
   );
@@ -360,11 +360,22 @@ function budgetSummary(data, onShowOver) {
   const ordered = data.sites.reduce((t, s) => t + s.now.ordered, 0);
   const budget = withBudget.reduce((t, s) => t + s.now.budget, 0);
   return (
-    <>
-      {`${data.sites.length} site${data.sites.length === 1 ? '' : 's'}`}
-      {over ? <> · <s-link onClick={onShowOver}>{`${over} over budget`}</s-link></> : null}
-      {` · ${money(ordered)}${budget ? ` of ${money(budget)}` : ''} ordered in ${data.thisMonth.label}`}
-    </>
+    <s-stack direction="inline" gap="small-300" alignItems="center">
+      <s-text type="strong">{`${data.sites.length} site${data.sites.length === 1 ? '' : 's'}`}</s-text>
+      {over ? (
+        <>
+          <s-text type="strong">·</s-text>
+          {/* Red warning, clickable: opens the list showing only the sites over budget. */}
+          <s-clickable onClick={onShowOver} accessibilityLabel={`Show the ${over} sites over budget`}>
+            <s-stack direction="inline" gap="small-400" alignItems="center">
+              <s-icon type="alert-triangle-filled" tone="critical" size="small" />
+              <s-text type="strong" tone="critical">{`${over} Over Budget`}</s-text>
+            </s-stack>
+          </s-clickable>
+        </>
+      ) : null}
+      <s-text type="strong">{`· ${money(ordered)}${budget ? ` of ${money(budget)}` : ''} ordered in ${data.thisMonth.label}`}</s-text>
+    </s-stack>
   );
 }
 
