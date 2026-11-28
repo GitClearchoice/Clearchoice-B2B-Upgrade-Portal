@@ -21,6 +21,27 @@ Upload this file to the new Claude project, then start a chat with:
 - Claude writes the code.
 - GitHub repo: https://github.com/GitClearchoice/Clearchoice-B2B-Upgrade-Portal
 
+## Useful links
+**Storefront (trade buyers).** The dev store asks for its storefront password first (Admin → Online Store → Preferences → Password protection).
+- Log in: https://clearchoice-upgrade.myshopify.com/account/login
+- Cart: https://clearchoice-upgrade.myshopify.com/cart
+- Store home: https://clearchoice-upgrade.myshopify.com
+
+**Customer account (after logging in)**
+- Account home: https://shopify.com/85589721347/account
+- Company Management (Site budgets / Site managers / Request a new site): https://shopify.com/85589721347/account/pages/01a220e4-996f-70a3-aa8e-6cbf3c47ef2d
+
+**Shopify admin (staff)**
+- Dev store admin: https://admin.shopify.com/store/clearchoice-upgrade
+- The app (home, Site budgets, price check): Admin → Apps → Clearchoice B2B Portal
+- Checkout & accounts editor (button corner radius): https://admin.shopify.com/store/clearchoice-upgrade/settings/checkout
+
+**Render**
+- App web service: https://clearchoice-b2b.onrender.com (Render dashboard → **clearchoice-b2b**)
+
+**GitHub**
+- Repo: https://github.com/GitClearchoice/Clearchoice-B2B-Upgrade-Portal
+
 ## Setup needed in the new Claude account
 1. Settings → Capabilities: allow `clearchoice-upgrade.myshopify.com` and `api.unleashedsoftware.com`.
 2. Settings → Connectors: connect GitHub with an account that has Write access to the repo above.
