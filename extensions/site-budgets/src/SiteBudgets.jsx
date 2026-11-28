@@ -51,9 +51,10 @@ function Root() {
   const tabs = (
     <s-stack direction="block" gap="base">
       <s-stack direction="inline" gap="base">
-        <s-button variant={view === 'budgets' ? 'primary' : 'secondary'} onClick={() => setView('budgets')}>Site budgets</s-button>
-        <s-button variant={view === 'managers' ? 'primary' : 'secondary'} onClick={() => setView('managers')}>Site managers</s-button>
-        <s-button variant="secondary" onClick={() => { setRequestMsg({ tone: '', text: '' }); setRequesting(!requesting); }}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
+        {/* All three in the same (primary) colour; the page heading shows which view is open. */}
+        <s-button variant="primary" onClick={() => setView('budgets')}>Site budgets</s-button>
+        <s-button variant="primary" onClick={() => setView('managers')}>Site managers</s-button>
+        <s-button variant="primary" onClick={() => { setRequestMsg({ tone: '', text: '' }); setRequesting(!requesting); }}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
       </s-stack>
       {requestMsg.text && <s-banner tone={requestMsg.tone}>{requestMsg.text}</s-banner>}
       {requesting && (
