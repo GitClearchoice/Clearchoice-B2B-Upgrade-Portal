@@ -462,7 +462,7 @@ function SiteSelect({ data, onSite }) {
 
 function Year({ data, loading, onFy, onSite }) {
   const y = data.year;
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false); // collapsed on load, like Budgets and Order history
   return (
     <s-section heading={`Year summary: ${y.label}`}>
       <s-stack direction="block" gap="base">
