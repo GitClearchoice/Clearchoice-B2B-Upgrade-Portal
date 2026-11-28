@@ -40,6 +40,10 @@ export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, b
   if (!address1 || !suburb) throw new Error("Enter the street address and suburb");
   if (!STATES.includes(state)) throw new Error("Choose the state");
   if (!/^\d{4}$/.test(postcode)) throw new Error("Enter a 4-digit postcode");
+  const contactName = clean(f.contactName, 100);
+  const contactPhone = clean(f.contactPhone, 40);
+  if (!contactName) throw new Error("Enter the site contact's name");
+  if (contactPhone.replace(/[^0-9]/g, "").length < 8) throw new Error("Enter the site contact's phone number");
   const budgetRaw = String(f.monthlyBudget ?? "").replace(/[$,\s]/g, "");
   const monthlyBudget = budgetRaw ? Number(budgetRaw) : null;
   if (monthlyBudget != null && (!Number.isFinite(monthlyBudget) || monthlyBudget < 0)) throw new Error("The monthly budget must be an amount");
@@ -62,8 +66,8 @@ export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, b
       state,
       postcode,
       siteCode: clean(f.siteCode, 100) || null,
-      contactName: clean(f.contactName, 100) || null,
-      contactPhone: clean(f.contactPhone, 40) || null,
+      contactName,
+      contactPhone,
       deliveryNotes: clean(f.deliveryNotes, 500) || null,
       monthlyBudget,
       managerIds,

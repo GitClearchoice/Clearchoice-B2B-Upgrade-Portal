@@ -279,8 +279,8 @@ function RequestSite({ onDone, onError }) {
         </s-grid>
         <s-text-field label="Site code (your own reference, optional)" value={f.siteCode} onInput={set('siteCode')} />
         <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-          <s-text-field label="Site contact (optional)" value={f.contactName} onInput={set('contactName')} />
-          <s-text-field label="Contact phone (optional)" value={f.contactPhone} onInput={set('contactPhone')} />
+          <s-text-field label="Site contact" required value={f.contactName} onInput={set('contactName')} />
+          <s-phone-field label="Contact phone" required value={f.contactPhone} onInput={set('contactPhone')} />
         </s-grid>
         <s-text-area label="Delivery notes, e.g. dock, hours (optional)" value={f.deliveryNotes} onInput={set('deliveryNotes')} />
         <s-number-field label="Monthly budget, $ ex GST (optional)" min={0} step={1} value={f.monthlyBudget} onInput={set('monthlyBudget')} />
