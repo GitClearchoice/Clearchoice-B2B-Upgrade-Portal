@@ -16,7 +16,7 @@ function Safe() {
   const [err, reset] = useErrorBoundary((e) => console.error('Site budgets:', e));
   if (err) {
     return (
-      <s-page heading="Site budgets">
+      <s-page heading="Company Management">
         <s-banner tone="critical">Sorry, something went wrong on this page: {String(err && err.message ? err.message : err)}</s-banner>
         <s-button variant="secondary" onClick={reset}>Try again</s-button>
       </s-page>
@@ -113,25 +113,25 @@ function SiteBudgets({ tabs }) {
 
   if (!data) {
     return (
-      <s-page heading="Site budgets">
+      <s-page heading="Company Management">
         {tabs}
         {error ? <s-banner tone="critical">{error}</s-banner> : <s-text color="subdued">Loading…</s-text>}
       </s-page>
     );
   }
   if (!data.trade) {
-    return <s-page heading="Site budgets"><s-text>This page is for trade customers.</s-text></s-page>;
+    return <s-page heading="Company Management"><s-text>This page is for trade customers.</s-text></s-page>;
   }
   if (!data.isAdmin) {
     return (
-      <s-page heading="Site budgets" subheading={data.company}>
+      <s-page heading="Company Management" subheading={data.company}>
         <s-banner>Only your head-office admin can see and change site budgets.</s-banner>
       </s-page>
     );
   }
 
   return (
-    <s-page heading="Site budgets" subheading={data.company}>
+    <s-page heading="Company Management" subheading={data.company}>
       <s-stack direction="block" gap="large">
         {tabs}
         {error && <s-banner tone="critical">{error}</s-banner>}

@@ -32,16 +32,16 @@ export function SiteManagers({ tabs }) {
 
   if (!data) {
     return (
-      <s-page heading="Site managers">
+      <s-page heading="Company Management">
         {tabs}
         {error ? <s-banner tone="critical">{error}</s-banner> : <s-text color="subdued">Loading…</s-text>}
       </s-page>
     );
   }
-  if (!data.trade) return <s-page heading="Site managers"><s-text>This page is for trade customers.</s-text></s-page>;
+  if (!data.trade) return <s-page heading="Company Management"><s-text>This page is for trade customers.</s-text></s-page>;
   if (!data.isAdmin) {
     return (
-      <s-page heading="Site managers" subheading={data.company}>
+      <s-page heading="Company Management" subheading={data.company}>
         <s-banner>Only your head-office admin can manage who orders for your sites.</s-banner>
       </s-page>
     );
@@ -55,7 +55,7 @@ export function SiteManagers({ tabs }) {
   }
 
   return (
-    <s-page heading="Site managers" subheading={data.company}>
+    <s-page heading="Company Management" subheading={data.company}>
       <s-stack direction="block" gap="large">
         {tabs}
         {error && <s-banner tone="critical">{error}</s-banner>}
