@@ -17,7 +17,7 @@
 .cc-card-price small { font-weight: 400; opacity: .75; }
 .cc-site-picker { position: relative; max-width: 32rem; margin: .5rem 0 1rem; }
 .cc-site-picker__label { font-size: .85em; opacity: .75; margin-bottom: .25rem; }
-.cc-site-picker__current { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: .6rem .75rem; font: inherit; text-align: left; background: #fff; color: inherit; border: 1px solid rgba(0,0,0,.25); border-radius: 6px; cursor: pointer; }
+.cc-site-picker__current { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: .6rem .75rem; font: inherit; text-align: left; background: #fff; color: inherit; border: 1px solid rgba(0,0,0,.25); border-radius: 999px; cursor: pointer; }
 .cc-site-picker__change { font-size: .85em; text-decoration: underline; white-space: nowrap; }
 .cc-site-picker__panel { position: absolute; z-index: 20; left: 0; right: 0; margin-top: .25rem; padding: .5rem; background: #fff; border: 1px solid rgba(0,0,0,.2); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
 .cc-site-picker__search { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; margin-bottom: .5rem; }
@@ -29,7 +29,7 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-site-picker__item em { font-weight: 400; font-style: normal; opacity: .65; }
 .cc-site-picker__empty { margin: .5rem; opacity: .7; }
 /* Place order: Pantone 192 C red (#E40046), larger bold text, boxed. Own class, not the theme's .button. */
-.cc-trade-order .cc-trade-order__submit { display: inline-block; justify-self: start; padding: .85rem 2rem; font: inherit; font-size: 1.25em; font-weight: 700; line-height: 1.2; color: #fff; background: #e40046; border: 2px solid #b80038; border-radius: 6px; cursor: pointer; }
+.cc-trade-order .cc-trade-order__submit { display: inline-block; justify-self: start; padding: .85rem 2rem; font: inherit; font-size: 1.25em; font-weight: 700; line-height: 1.2; color: #fff; background: #e40046; border: 2px solid #b80038; border-radius: 999px; cursor: pointer; }
 .cc-trade-order .cc-trade-order__submit:hover:not(:disabled), .cc-trade-order .cc-trade-order__submit:focus-visible { background: #c8003d; }
 .cc-trade-order .cc-trade-order__submit:focus-visible { outline: 3px solid rgba(228,0,70,.35); outline-offset: 2px; }
 .cc-trade-order .cc-trade-order__submit:disabled { opacity: .5; cursor: not-allowed; }
@@ -79,5 +79,5 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-trade-order__form label.cc-trade-order__no-po[hidden] { display: none; }
 .cc-trade-order__quote { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; max-width: 40rem; margin: 0 0 1rem; }
 .cc-trade-order__quote-label { font-size: .95em; opacity: .85; flex-basis: 100%; }
-.cc-trade-order .cc-trade-order__quote-btn { padding: .5rem 1rem; font: inherit; font-size: .9em; font-weight: 600; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; }
+.cc-trade-order .cc-trade-order__quote-btn { padding: .5rem 1rem; font: inherit; font-size: .9em; font-weight: 600; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 999px; cursor: pointer; }
 .cc-trade-order .cc-trade-order__quote-btn:disabled { opacity: .6; cursor: wait; }

@@ -100,7 +100,7 @@ const RED = "#e40046";
 const box: React.CSSProperties = { maxWidth: 720, margin: "12px auto", padding: "20px 16px", background: "#fff", borderRadius: 8, fontFamily: "Arial, Helvetica, sans-serif", color: "#222", boxShadow: "0 2px 12px rgba(0,0,0,.08)" };
 const cell: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid #eee" };
 const num: React.CSSProperties = { ...cell, textAlign: "right", whiteSpace: "nowrap" };
-const btn = (bg: string): React.CSSProperties => ({ background: bg, color: "#fff", border: 0, borderRadius: 6, padding: "12px 24px", fontSize: 16, fontWeight: 700, cursor: "pointer" });
+const btn = (bg: string): React.CSSProperties => ({ background: bg, color: "#fff", border: 0, borderRadius: 999, padding: "12px 24px", fontSize: 16, fontWeight: 700, cursor: "pointer" });
 
 export default function Approval() {
   const data = useLoaderData<typeof loader>();

@@ -114,7 +114,7 @@ export function approvalRequestEmail(o: OrderSummary, b: BudgetLine, approverNam
   const subject = `Approval needed: ${o.siteName} order over budget (PO ${o.poNumber})`;
   const intro = `Hi ${approverName}, ${o.buyerName} has placed an order for ${o.siteName} that would take the site over its monthly budget. Please review it: you can change quantities or remove items, then approve or decline.`;
   const poNote = needsPo(o.poNumber) ? `The buyer doesn't have a PO number yet. Please provide the PO number on the review page before approving.` : "";
-  const button = `<p style="margin:20px 0"><a href="${esc(links.review)}" style="display:inline-block;background:${BRAND};color:#fff;font-weight:bold;font-size:16px;text-decoration:none;padding:12px 24px;border-radius:6px">Review order</a></p>`;
+  const button = `<p style="margin:20px 0"><a href="${esc(links.review)}" style="display:inline-block;background:${BRAND};color:#fff;font-weight:bold;font-size:16px;text-decoration:none;padding:12px 24px;border-radius:999px">Review order</a></p>`;
   return {
     subject,
     html: layout("Order needs your approval", `<p>${esc(intro)}</p>${poNote ? `<p style="background:#fff8e1;border-left:4px solid #f0b400;padding:10px 12px;font-size:14px"><b>No PO yet.</b> ${esc(poNote.replace(/^The buyer doesn't have a PO number yet\. /, "The buyer doesn't have a PO number. "))}</p>` : ""}${budgetHtml(b, o.goodsExGst)}${button}${detailsHtml(o)}${linesHtml(o)}<p style="font-size:12px;color:#777">If the button doesn't work, copy this link into your browser:<br><span style="word-break:break-all">${esc(links.review)}</span></p>`),
@@ -219,7 +219,7 @@ export function siteAccessEmail(p: { name: string; companyName: string; adminNam
   const how = `Log in with this email address at ${p.loginUrl} (we'll email you a one-time code). You'll see your trade prices and can place orders for your site${p.sites.length === 1 ? "" : "s"}.`;
   return {
     subject,
-    html: layout("Trade portal access", `<p>${esc(intro)}</p><p>${esc(how)}</p><p style="margin:20px 0"><a href="${esc(p.loginUrl)}" style="display:inline-block;background:${BRAND};color:#fff;font-weight:bold;font-size:16px;text-decoration:none;padding:12px 24px;border-radius:6px">Log in</a></p>`),
+    html: layout("Trade portal access", `<p>${esc(intro)}</p><p>${esc(how)}</p><p style="margin:20px 0"><a href="${esc(p.loginUrl)}" style="display:inline-block;background:${BRAND};color:#fff;font-weight:bold;font-size:16px;text-decoration:none;padding:12px 24px;border-radius:999px">Log in</a></p>`),
     text: `${intro}\n\n${how}`,
   };
 }
