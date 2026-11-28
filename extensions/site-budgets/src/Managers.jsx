@@ -107,16 +107,17 @@ function Person({ person: p, disabled, onEdit, onDone, onError }) {
       : 'No sites';
   return (
     <s-box padding="base" border="base" borderRadius="base">
-      <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+      <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="end">
         <s-stack direction="block" gap="small-200">
           <s-text type="strong">{p.name}{p.isYou ? ' (you)' : ''}</s-text>
           {p.email && <s-text color="subdued">{p.email}</s-text>}
           <s-text>{p.isYou ? 'Head-office admin' : p.isMainContact ? 'Main contact (managed by Clearchoice)' : roleLabel(p.role)} · {siteText}</s-text>
         </s-stack>
+        {/* Small links stacked on the right (like the site cards), so long site lists can't push them off a phone screen. */}
         {!p.locked && !confirm && (
-          <s-stack direction="inline" gap="small-200">
-            <s-button variant="secondary" disabled={disabled} onClick={onEdit}>Edit</s-button>
-            <s-button variant="secondary" tone="critical" disabled={disabled} onClick={() => setConfirm(true)}>Remove</s-button>
+          <s-stack direction="block" gap="small-200" alignItems="end">
+            <s-link onClick={disabled ? undefined : onEdit}>Edit</s-link>
+            <s-link onClick={disabled ? undefined : () => setConfirm(true)}>Remove</s-link>
           </s-stack>
         )}
         {p.locked && <s-text />}
