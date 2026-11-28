@@ -147,9 +147,11 @@ function PersonForm({ mode, person, sites, onCancel, onDone, onError }) {
   const matches = sites.filter((s) => words.every((w) => s.name.toLowerCase().includes(w)));
 
   function toggle(id, on) {
-    const next = new Set(chosen);
-    if (on) next.add(id); else next.delete(id);
-    setChosen(next);
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id); else next.delete(id);
+      return next;
+    });
   }
   function selectShown(on) {
     const next = new Set(chosen);

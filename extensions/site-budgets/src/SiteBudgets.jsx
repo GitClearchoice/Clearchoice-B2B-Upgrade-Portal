@@ -84,7 +84,7 @@ async function api(method, path, body) {
 }
 
 function SiteBudgets({ tabs }) {
-  const [params, setParams] = useState({ quarter: '', fy: '', site: '' });
+  const [params, setParams] = useState({ quarter: '', fy: '', site: '', orderSites: '' });
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -92,7 +92,7 @@ function SiteBudgets({ tabs }) {
 
   function load(next = params) {
     setLoading(true);
-    const q = [['quarter', next.quarter], ['fy', next.fy], ['site', next.site]]
+    const q = [['quarter', next.quarter], ['fy', next.fy], ['site', next.site], ['orderSites', next.orderSites]]
       .filter(([, v]) => v)
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&');
@@ -137,7 +137,7 @@ function SiteBudgets({ tabs }) {
         <Approvals items={data.approvals} />
         <Quarter data={data} loading={loading} onQuarter={(quarter) => change({ quarter })} onSaved={(msg) => { setNotice(msg); load(); }} onError={setError} />
         <Year data={data} loading={loading} onFy={(fy) => change({ fy })} onSite={(site) => change({ site })} />
-        <Orders data={data} />
+        <Orders data={data} onSites={(ids) => change({ orderSites: ids.join(',') })} />
       </s-stack>
     </s-page>
   );
@@ -271,9 +271,11 @@ function RequestSite({ onDone, onError }) {
   }, []);
   const set = (k) => (e) => { const v = e.currentTarget.value; setF((prev) => ({ ...prev, [k]: v })); };
   function toggle(id, on) {
-    const next = new Set(managers);
-    if (on) next.add(id); else next.delete(id);
-    setManagers(next);
+    setManagers((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id); else next.delete(id);
+      return next;
+    });
   }
   async function send() {
     setBusy(true);
@@ -514,11 +516,17 @@ function Year({ data, loading, onFy, onSite }) {
   );
 }
 
-function Orders({ data }) {
+function Orders({ data, onSites }) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const total = data.orders.reduce((t, o) => t + o.goodsExGst, 0);
+  const chosen = data.orderSites || [];
+  const chosenNames = data.sites.filter((s) => chosen.includes(s.id)).map((s) => s.name);
+  const scope = chosen.length
+    ? `${chosen.length} site${chosen.length === 1 ? '' : 's'}`
+    : data.year.site ? data.sites.find((s) => s.id === data.year.site)?.name ?? '' : '';
   return (
-    <s-section heading={`Order history: ${data.year.label}${data.year.site ? ` · ${data.sites.find((s) => s.id === data.year.site)?.name ?? ''}` : ''}`}>
+    <s-section heading={`Order history: ${data.year.label}${scope ? ` · ${scope}` : ''}`}>
       <s-stack direction="block" gap="base">
         <Toggle
           summary={`${data.orders.length}${data.orders.length === 200 ? '+' : ''} order${data.orders.length === 1 ? '' : 's'} · ${money(total)} ex GST`}
@@ -527,7 +535,15 @@ function Orders({ data }) {
           showLabel="Show orders"
           hideLabel="Hide orders"
         />
-        {data.exportUrl && <s-button href={data.exportUrl} target="_blank" variant="secondary">Download CSV</s-button>}
+        <s-stack direction="inline" gap="base">
+          {data.exportUrl && <s-button href={data.exportUrl} target="_blank" variant="secondary">Download CSV</s-button>}
+          <s-button variant="secondary" onClick={() => setPicking(!picking)}>{picking ? 'Close site filter' : 'Filter by sites'}</s-button>
+          {chosen.length > 0 && <s-button variant="secondary" onClick={() => onSites([])}>Clear site filter</s-button>}
+        </s-stack>
+        {chosen.length > 0 && !picking && (
+          <s-text color="subdued">Showing {chosenNames.slice(0, 5).join(', ')}{chosenNames.length > 5 ? ` and ${chosenNames.length - 5} more` : ''}. The CSV covers the same sites.</s-text>
+        )}
+        {picking && <SitePicker sites={data.sites} initial={chosen} onApply={(ids) => { setPicking(false); setOpen(true); onSites(ids); }} />}
         {open && (<>
         {!data.orders.length && <s-text color="subdued">No trade orders in this period.</s-text>}
         {data.orders.map((o) => (
@@ -544,5 +560,47 @@ function Orders({ data }) {
         </>)}
       </s-stack>
     </s-section>
+  );
+}
+
+// Search and tick several sites (e.g. to narrow the order history and its CSV).
+function SitePicker({ sites, initial, onApply }) {
+  const [chosen, setChosen] = useState(() => new Set(initial));
+  const [search, setSearch] = useState('');
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = sites.filter((s) => words.every((w) => `${s.name} ${s.code || ''}`.toLowerCase().includes(w)));
+  const SHOW = 50;
+  function toggle(id, on) {
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+  function selectShown(on) {
+    const next = new Set(chosen);
+    matches.slice(0, SHOW).forEach((s) => (on ? next.add(s.id) : next.delete(s.id)));
+    setChosen(next);
+  }
+  return (
+    <s-box padding="base" border="base" borderRadius="base">
+      <s-stack direction="block" gap="base">
+        <s-text-field label="Search sites (name or site code)" value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
+        <s-stack direction="inline" gap="large" alignItems="center">
+          <s-stack direction="inline" gap="base">
+            <s-button variant="secondary" onClick={() => selectShown(true)}>Select all shown</s-button>
+            <s-button variant="secondary" onClick={() => selectShown(false)}>Clear shown</s-button>
+          </s-stack>
+          <s-button variant="primary" onClick={() => onApply([...chosen])}>{chosen.size ? `Show ${chosen.size} site${chosen.size === 1 ? '' : 's'}` : 'Show all sites'}</s-button>
+        </s-stack>
+        <s-stack direction="block" gap="small-200">
+          {matches.slice(0, SHOW).map((s) => (
+            <s-checkbox key={s.id} label={`${s.name}${s.code ? ` (${s.code})` : ''}`} checked={chosen.has(s.id)} onChange={(e) => toggle(s.id, e.currentTarget.checked)} />
+          ))}
+          {matches.length > SHOW && <s-text color="subdued">Showing {SHOW} of {matches.length}. Search to find others.</s-text>}
+          {!matches.length && <s-text color="subdued">No sites match your search.</s-text>}
+        </s-stack>
+      </s-stack>
+    </s-box>
   );
 }

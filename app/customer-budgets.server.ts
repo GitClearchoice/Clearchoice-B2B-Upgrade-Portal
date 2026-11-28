@@ -43,7 +43,9 @@ export async function openSites(shop: string, shopify: ShopifyGraphql, companyId
 export interface ViewParams {
   quarter?: string | null;
   fy?: string | null;
-  site?: string | null; // year summary + order history filter
+  site?: string | null; // year summary filter (and order history, unless orderSites is given)
+  /** Order history: only these sites (location ids). */
+  orderSites?: string[] | null;
   /** Year report export: also work out each site's totals for the year. */
   perSite?: boolean;
 }
@@ -56,6 +58,8 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
   const [sites, codes] = await Promise.all([openSites(shop, shopify, companyId), siteCodes(shop, companyId)]);
   const siteIds = new Set(sites.map((s) => s.locationId));
   const siteFilter = p.site && siteIds.has(p.site) ? p.site : null;
+  const orderSites = (p.orderSites ?? []).filter((x) => siteIds.has(x));
+  const inOrders = (loc: string) => (orderSites.length ? orderSites.includes(loc) : !siteFilter || loc === siteFilter);
 
   const months = [...new Set(["default", thisMonth, ...quarter.months, ...fy.months])];
   const rows = await prisma.siteBudget.findMany({ where: { shop, companyId, month: { in: months } } });
@@ -165,7 +169,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
       };
     })(),
     orders: orders
-      .filter((o) => fy.months.includes(sydneyMonth(o.createdAt)) && (!siteFilter || o.locationId === siteFilter))
+      .filter((o) => fy.months.includes(sydneyMonth(o.createdAt)) && inOrders(o.locationId))
       .slice(0, 200)
       .map((o) => ({
         id: o.id,
@@ -178,7 +182,10 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
         goodsExGst: Number(o.goodsExGst.toString()),
         status: STATUS_LABEL[o.status] ?? o.status,
       })),
-    exportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "orders", shop, company: companyId, fy: fy.key, site: siteFilter ?? "" }) : null,
+    orderSites,
+    exportUrl: appUrl && secret
+      ? exportUrl(appUrl, secret, { kind: "orders", shop, company: companyId, fy: fy.key, ...(orderSites.length ? { sites: orderSites.join(",") } : { site: siteFilter ?? "" }) })
+      : null,
     budgetsExportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "budgets", shop, company: companyId, quarter: quarter.key }) : null,
     yearExportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "year", shop, company: companyId, fy: fy.key, site: siteFilter ?? "" }) : null,
   };
@@ -208,7 +215,7 @@ export async function saveSiteBudgets(
 
 // ---------- CSV downloads (opened in a new tab, so they carry a signed, 15-minute link instead of a session token)
 
-const EXPORT_KEYS = ["kind", "shop", "company", "fy", "site", "quarter", "exp"] as const;
+const EXPORT_KEYS = ["kind", "shop", "company", "fy", "site", "sites", "quarter", "exp"] as const;
 
 function sign(secret: string, q: URLSearchParams) {
   return createHmac("sha256", secret).update(`export:${EXPORT_KEYS.map((k) => q.get(k) ?? "").join("|")}`).digest("base64url");
@@ -269,12 +276,12 @@ export async function importBudgetsCsv(shop: string, shopify: ShopifyGraphql, co
  * repeated on each row, the product code and description in their own columns, and the Shopify
  * product type.
  */
-export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId: string, fyKey: string, site: string | null): Promise<{ filename: string; csv: string }> {
+export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId: string, fyKey: string, site: string | null, sites: string[] = []): Promise<{ filename: string; csv: string }> {
   const fy = parseFinancialYear(fyKey) ?? financialYearOf(sydneyMonth(new Date()));
   const from = sydneyMonthRange(fy.months[0]!).start;
   const to = sydneyMonthRange(fy.months[11]!).end;
   const orders = await prisma.tradeOrder.findMany({
-    where: { shop, companyId, createdAt: { gte: from, lt: to }, ...(site ? { locationId: site } : {}) },
+    where: { shop, companyId, createdAt: { gte: from, lt: to }, ...(sites.length ? { locationId: { in: sites } } : site ? { locationId: site } : {}) },
     orderBy: { createdAt: "asc" },
   });
   type Line = { variantId?: string; sku: string; title?: string; quantity: number; unitExGst: number; lineExGst: number };
@@ -327,7 +334,7 @@ export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId
     }
   }
   const company = orders[0]?.companyName?.replace(/[^A-Za-z0-9]+/g, "-") || "orders";
-  return { filename: `${company}-${fy.key}${site ? "-site" : ""}-order-lines.csv`, csv: "\uFEFF" + [header.map(cell).join(","), ...rows].join("\r\n") };
+  return { filename: `${company}-${fy.key}${sites.length ? `-${sites.length}-sites` : site ? "-site" : ""}-order-lines.csv`, csv: "\uFEFF" + [header.map(cell).join(","), ...rows].join("\r\n") };
 }
 
 /** Year summary report: month-by-month budget vs ordered, then each site's totals for the year. */

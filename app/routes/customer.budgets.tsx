@@ -21,6 +21,7 @@ async function budgetsLoader(request: Request) {
     quarter: url.searchParams.get("quarter"),
     fy: url.searchParams.get("fy"),
     site: url.searchParams.get("site"),
+    orderSites: (url.searchParams.get("orderSites") ?? "").split(",").filter(Boolean),
   });
   const siteRequests = await pendingSiteRequests(c.shop, c.buyer.companyId);
   return c.cors(json({ trade: true, isAdmin: true, company: c.buyer.companyName, ...view, siteRequests }));
