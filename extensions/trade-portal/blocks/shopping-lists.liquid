@@ -5,7 +5,7 @@
   on the page, the Trade order block's own lists panel is left out (so lists show once).
 {%- endcomment -%}
 {%- if customer and customer.b2b? -%}
-  <div class="cc-lists-block page-width">
+  <div class="cc-lists-block">
     {%- if block.settings.show_site_picker -%}
       {%- comment -%}
         Hidden by trade-portal.js while the Trade order block (with its own picker) is showing, so the

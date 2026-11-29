@@ -149,7 +149,8 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
   .cc-list-modal__box { max-width: none; border-radius: 12px 12px 0 0; }
 }
 /* Shopping lists as its own block (Apps section on the cart page). */
-.cc-lists-block { margin: 1.5rem auto; }
-.cc-lists-block .cc-lists { margin: 0 auto; }
+/* Centred on its own whatever the theme's Apps section is (block, flex row or grid with side columns). */
+.cc-lists-block { box-sizing: border-box; width: 100%; max-width: 42rem; margin: 1.5rem auto; padding: 0 1rem; grid-column: 1 / -1; justify-self: center; text-align: left; }
+.cc-lists-block .cc-lists { max-width: none; margin: 0; }
 .cc-lists-block__site[hidden] { display: none; }
-.cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: 40rem; margin: 0 auto 1rem; }
+.cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: none; margin: 0 0 1rem; }
