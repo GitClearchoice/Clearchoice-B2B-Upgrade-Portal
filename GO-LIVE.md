@@ -1,0 +1,98 @@
+# Go live: clearchoiceproducts.com
+
+The live store gets its **own copy** of everything, so the dev store (clearchoice-upgrade, Unleashed sandbox) keeps working for testing changes first:
+
+| | Dev (testing) | Live |
+|---|---|---|
+| Shopify store | clearchoice-upgrade.myshopify.com | clearchoiceproducts.com |
+| Shopify app config | `shopify.app.toml` | `shopify.app.live.toml` |
+| Render blueprint | `render.yaml` | `render.live.yaml` |
+| Render web service | clearchoice-b2b | clearchoice-b2b-live |
+| App address | https://clearchoice-b2b.onrender.com | https://clearchoice-b2b-live.onrender.com |
+| Database | clearchoice-b2b-db | clearchoice-b2b-live-db |
+| Unleashed | sandbox | **live** |
+| Import settings file (your PC) | `.env` | `.env.live` |
+
+Deploying: `npm run shopify app deploy` = dev; `npm run shopify app deploy -- --config live` = live. Render deploys both web services from GitHub `main` automatically.
+
+**Never paste the live Unleashed key (or any secret) into a chat.** It goes into the Render dashboard and `.env.live` only.
+
+Tick each step as you go. Steps marked **(Claude)** are mine: send me what they ask for.
+
+---
+
+## 1. Back up (10 min)
+- [ ] Shopify admin (live) → **Online Store → Themes** → current theme **⋯ → Duplicate**. Rename the copy **"Trade portal setup"**. We set up the trade blocks on this copy and publish it only at the end, so customers see nothing until then.
+- [ ] Unleashed (live) → Integrations → Shopify: note the settings (Order Status **Paid**, stock sync). They don't change: retail orders keep flowing exactly as now.
+
+## 2. Create the live Shopify app (10 min, on your PC)
+- [ ] In the project folder: `git pull`
+- [ ] `npm run shopify app config link`
+  - "Create this project as a new app?" → **Yes**
+  - App name: **Clearchoice B2B Portal**
+  - Configuration file name: **live**
+
+  This creates `shopify.app.live.toml`.
+- [ ] Send me the **client_id** line from that file (the Client ID isn't secret). **(Claude)** fills in the rest of the file (address, scopes, app proxy) and pushes it; then `git pull` again.
+
+## 3. Render: the live service (20 min)
+- [ ] Render dashboard → **New → Blueprint** → choose the GitHub repo → **Blueprint file path: `render.live.yaml`** → Apply.
+- [ ] Fill in the values it asks for:
+  - `UNLEASHED_API_ID`, `UNLEASHED_API_KEY`: **live** Unleashed (Integration → Unleashed API Access). Asked twice: web service and sync job.
+  - `SHOPIFY_API_KEY`: the live app's Client ID. `SHOPIFY_API_SECRET`: its Client secret (Dev Dashboard → the live app → Settings).
+  - `SHOPIFY_APP_URL`: `https://clearchoice-b2b-live.onrender.com`
+  - `POSTMARK_SERVER_TOKEN`: the same token as dev. `STAFF_EMAIL`: who gets staff emails.
+  - `POD_DRIVER_PIN`: a new PIN for the drivers (different from the dev one).
+  - Optional: `FEEDBACK_EMAIL`, `FEEDBACK_LIMIT_*`, `ORDER_STATUS_EVERY_HOURS`.
+- [ ] When the web service is up, check its address at the top of its page. **If it isn't exactly `https://clearchoice-b2b-live.onrender.com`, tell me (Claude)**: the account pages and app config need the real one.
+- [ ] Check the warehouse: Render → clearchoice-b2b-live → Environment → `UNLEASHED_WAREHOUSE` must match the warehouse name in live Unleashed exactly (now: "Clearchoice Factory").
+- [ ] **clearchoice-b2b-live-sync** (cron job) → **Trigger Run**. It loads live products, prices and customers (takes a few minutes).
+
+## 4. Deploy and install the live app (15 min)
+- [ ] On your PC: `npm run shopify app deploy -- --config live` → **Yes** to release.
+- [ ] Dev Dashboard (dev.shopify.com, logged in as the store owner) → the live app → **Install app** → choose the **clearchoiceproducts** store → approve the access it asks for.
+  If you see a **Distribution** step instead: choose **Custom distribution**, enter `clearchoiceproducts.myshopify.com`, copy the install link and open it while logged in to the live admin.
+- [ ] Live admin → **Apps → Clearchoice B2B Portal**: the home page should show the sync counts (products, customers, prices). Click **Send test email**.
+
+## 5. Import the trade customers (1–2 hours incl. review)
+- [ ] Make `.env.live` on your PC: copy `.env`, then change
+  - `UNLEASHED_API_ID` / `UNLEASHED_API_KEY` → **live**
+  - `SHOPIFY_SHOP=clearchoiceproducts.myshopify.com`
+  - `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` → the **live** app's
+  - add `TRADE_CSV_PATH=data/live-trade-customers.csv` (keeps the dev list separate)
+- [ ] `npm run trade:candidates:live` → open `data/live-trade-customers.csv` in Excel, set Include **Y/N**, save as CSV.
+- [ ] `npm run import:companies:live -- --only "ASSETLINKSERVICESPTYLTD"` (dry run) → check the output.
+- [ ] Same with `--apply` for that one company → check it in the live admin (**Customers → Companies**): sites, payment terms, contacts. **If Shopify refuses to create the company, stop and tell me** (that would be a plan restriction on the live store).
+- [ ] `npm run import:companies:live -- --apply` for everyone. Then `data/skipped-sites.csv` lists sites to fix in Unleashed (re-running adds the fixed ones).
+
+## 6. Theme, on the "Trade portal setup" copy (45 min)
+Theme editor on the **copy** (not the published theme):
+- [ ] **App embeds → Trade portal**: on. Check the "Theme price elements" and "Theme cart price elements" boxes hide this theme's prices (compare with the dev theme if unsure).
+- [ ] **Products → Default product**: add the **Trade price** block under the price.
+- [ ] **Cart**: add the **Trade order** block; then **Add section → Apps → Shopping lists** (its own section, below the cart).
+- [ ] Header account popup: same edit as on the dev theme (see HANDOVER "Theme: account popup"): create the **Trade account menu** and **Retail account menu**, and pick them in Header → Customer account. **(Claude)** can walk you through it.
+- [ ] Save. Use **Preview** while logged in as a test trade buyer to check product prices, cart, quote, shopping lists.
+
+## 7. Customer accounts (live) (15 min)
+- [ ] **Settings → Checkout → Customize** (customer accounts): corner radius fully rounded (capsule buttons).
+- [ ] **Content → Menus → Customer account main menu** → add the app page **Company Management**.
+- [ ] Customer account **Profile**: add the **Purchase orders** block.
+
+## 8. Test before anyone else sees it (1–2 hours)
+Use an internal test company (your own email as buyer and as head-office admin) and one friendly customer.
+- [ ] Prices match live Unleashed for a few products (tier, quantity break, customer price).
+- [ ] Order within budget: with a PO; without a PO ("PO REQUIRED"); company that doesn't use POs.
+- [ ] Order over budget → approval email → approve with a change; another → decline.
+- [ ] Emails: buyer, admin, staff, daily PO summary.
+- [ ] In live Unleashed: customer, delivery site, PO (Customer Reference), prices, GST, warehouse.
+- [ ] **A retail order still imports through the Unleashed Shopify app, and no trade order is imported twice.**
+- [ ] Company Management: budgets, site managers, request a site, shopping lists, orders (status updates), feedback.
+- [ ] POD: a driver phone on `https://clearchoice-b2b-live.onrender.com/pod` (live PIN) → a test delivery → email + "Delivered" in My orders.
+- [ ] Phone check of all of the above.
+
+## 9. Go live
+- [ ] Publish the **"Trade portal setup"** theme.
+- [ ] Budgets: set by staff (app → Site budgets) or by each head-office admin.
+- [ ] Tell trade customers: login link, how to order, PO options, Company Management.
+- [ ] Drivers: send the POD link and PIN; they add it to their home screen (van icon "POD").
+- [ ] Watch the first day: app home page, Render logs (clearchoice-b2b-live), Unleashed orders.

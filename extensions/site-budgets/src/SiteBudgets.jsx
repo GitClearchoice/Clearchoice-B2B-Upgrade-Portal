@@ -5,9 +5,8 @@ import { SiteManagers } from './Managers.jsx';
 import { ShoppingLists } from './Lists.jsx';
 import { FeedbackLink } from './Feedback.jsx';
 import { MyOrders } from './Orders.jsx';
+import { appSession } from './appUrl.js';
 
-// The app's backend (Render web service). Keep in step with application_url in shopify.app.toml.
-const APP_URL = 'https://clearchoice-b2b.onrender.com';
 const PAGE_SIZE = 25;
 
 export default async () => {
@@ -96,8 +95,8 @@ const money = (n) => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFract
 const date = (iso) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 
 async function api(method, path, body) {
-  const token = await shopify.sessionToken.get();
-  const res = await fetch(`${APP_URL}${path}`, {
+  const { token, appUrl } = await appSession();
+  const res = await fetch(`${appUrl}${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body ? JSON.stringify(body) : undefined,

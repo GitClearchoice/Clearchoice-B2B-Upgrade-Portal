@@ -1,8 +1,6 @@
 import { useState } from 'preact/hooks';
+import { appSession } from './appUrl.js';
 
-// "Send feedback" on the Company Management page: problems and suggestions go to Clearchoice staff
-// (saved in the app and emailed). Backend: /customer/feedback.
-const APP_URL = 'https://clearchoice-b2b.onrender.com';
 
 export function FeedbackLink({ page }) {
   const [open, setOpen] = useState(false);
@@ -16,8 +14,8 @@ export function FeedbackLink({ page }) {
     if (message.replace(/\s+/g, '').length < 5) { setMsg({ tone: 'critical', text: 'Please tell us a little more.' }); return; }
     setBusy(true);
     try {
-      const token = await shopify.sessionToken.get();
-      const res = await fetch(`${APP_URL}/customer/feedback`, {
+      const { token, appUrl } = await appSession();
+      const res = await fetch(`${appUrl}/customer/feedback`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ kind, message, page }),

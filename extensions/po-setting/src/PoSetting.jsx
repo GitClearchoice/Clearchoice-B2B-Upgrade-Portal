@@ -1,17 +1,16 @@
 import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { appSession } from './appUrl.js';
 
-// The app's backend (Render web service). Keep in step with application_url in shopify.app.toml.
-const APP_URL = 'https://clearchoice-b2b.onrender.com';
 
 export default async () => {
   render(<PoSetting />, document.body);
 };
 
 async function call(method, body) {
-  const token = await shopify.sessionToken.get();
-  const res = await fetch(`${APP_URL}/customer/po-setting`, {
+  const { token, appUrl } = await appSession();
+  const res = await fetch(`${appUrl}/customer/po-setting`, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body ? JSON.stringify(body) : undefined,

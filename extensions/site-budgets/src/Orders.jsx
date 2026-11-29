@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
+import { appSession } from './appUrl.js';
 
-// "My orders" (site managers) / "Orders" (head-office admin) on the Company Management page.
-// Trade orders stay Shopify draft orders, so they don't appear on the account's own Orders page: this lists
-// every order for the sites the person can order for, with its progress (waiting for approval, received,
-// being processed, backordered, dispatched, cancelled) and its products. Backend: /customer/orders.
-const APP_URL = 'https://clearchoice-b2b.onrender.com';
 
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (iso) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 const poLabel = (po) => (/^(NO )?PO\b/i.test(po || '') ? po : `PO ${po}`);
 
 async function ordersApi(query) {
-  const token = await shopify.sessionToken.get();
-  const res = await fetch(`${APP_URL}/customer/orders${query}`, {
+  const { token, appUrl } = await appSession();
+  const res = await fetch(`${appUrl}/customer/orders${query}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
   const data = await res.json().catch(() => ({}));

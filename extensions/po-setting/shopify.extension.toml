@@ -15,5 +15,5 @@ type = "ui_extension"
   target = "customer-account.profile.block.render"
 
   [extensions.capabilities]
-  # Calls the app's own backend (https://clearchoice-b2b.onrender.com).
+  # Calls the app's own backend: the dev or live Render service, chosen in src/appUrl.js.
   network_access = true

@@ -152,6 +152,9 @@ Upload this file to the new Claude project, then start a chat with:
 - Download links: `/pod/file/<id>?exp=&sig=` (signed with the app secret).
 - Confirmed on the dev store with the Unleashed sandbox (invoice lookup, emails, PDF, My orders link).
 
+**Phase 6 — go-live: started 29 Nov. Follow `GO-LIVE.md` (step-by-step, with tick boxes).** Decision: a **separate live copy** (second Shopify app `shopify.app.live.toml`, second Render blueprint `render.live.yaml`: web service `clearchoice-b2b-live`, DB `clearchoice-b2b-live-db`, cron `clearchoice-b2b-live-sync`, live Unleashed), so the dev store stays the place to test changes. Account-page extensions pick the server from the session token's shop (`extensions/*/src/appUrl.js`: dev store → dev URL, any other store → live URL). Live imports: `npm run trade:candidates:live` / `import:companies:live` read `.env.live`. Deploy live: `npm run shopify app deploy -- --config live`.
+
+Older outline of the same checklist (kept for reference):
 **Phase 6 — go-live checklist (live store, clearchoiceproducts.com):**
 1. Back up: duplicate the live theme. Note the live Unleashed integration settings (order status Paid, stock sync).
 2. Shopify app: create the live app (or a second app config, `shopify.app.live.toml`) pointing at the same Render service or a second one; scopes incl. `write_app_proxy`; install on the live store; open it once in the live admin (stores the session).

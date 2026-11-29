@@ -29,6 +29,8 @@
     "price": "node --env-file-if-exists=.env scripts/price.ts",
     "trade:candidates": "node --env-file=.env scripts/trade-candidates.ts",
     "import:companies": "node --env-file=.env scripts/import-companies.ts",
+    "trade:candidates:live": "node --env-file=.env.live scripts/trade-candidates.ts",
+    "import:companies:live": "node --env-file=.env.live scripts/import-companies.ts",
     "order:test": "node --env-file=.env scripts/test-unleashed-order.ts"
   },
   "dependencies": {

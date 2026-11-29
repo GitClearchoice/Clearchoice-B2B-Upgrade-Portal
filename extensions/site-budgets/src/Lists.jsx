@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
+import { appSession } from './appUrl.js';
 
-// "Shopping lists" view of the Company Management page. Lists belong to a delivery site and are shared by
-// everyone who orders for it. Every trade buyer sees their own sites' lists; the head-office admin sees
-// every site and can copy a list to other sites. Ordering from a list happens in the store's cart.
-// Backend: /customer/lists.
-const APP_URL = 'https://clearchoice-b2b.onrender.com';
 const SHOW_SITES = 50;
 
 async function listsApi(method, body, query = '') {
-  const token = await shopify.sessionToken.get();
-  const res = await fetch(`${APP_URL}/customer/lists${query}`, {
+  const { token, appUrl } = await appSession();
+  const res = await fetch(`${appUrl}/customer/lists${query}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
