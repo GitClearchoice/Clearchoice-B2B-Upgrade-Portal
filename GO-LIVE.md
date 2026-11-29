@@ -53,10 +53,11 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
   Done 30 Nov: https://clearchoice-b2b-live.onrender.com; first sync 9,025 products, 2,839 customers, 4,323 customer price lines, 10 quantity prices.
 
 ## 4. Deploy and install the live app (15 min)
-- [ ] On your PC: `npm run shopify app deploy -- --config live` → **Yes** to release.
-- [ ] Dev Dashboard (dev.shopify.com, logged in as the store owner) → the live app → **Install app** → choose the **clearchoiceproducts** store → approve the access it asks for.
+- [x] On your PC: `npm run shopify app deploy -- --config live` → **Yes** to release.
+- [x] Dev Dashboard (dev.shopify.com, logged in as the store owner) → the live app → **Install app** → choose the **clearchoiceproducts** store → approve the access it asks for.
   If you see a **Distribution** step instead: choose **Custom distribution**, enter `clearchoiceproducts.myshopify.com`, copy the install link and open it while logged in to the live admin.
-- [ ] Live admin → **Apps → Clearchoice B2B Portal**: the home page should show the sync counts (products, customers, prices). Click **Send test email**.
+- [x] Live admin → **Apps → Clearchoice B2B Portal**: the home page should show the sync counts (products, customers, prices). Click **Send test email**.
+  Done 30 Nov: live app version 3 active, installed on Clearchoice Products, home page shows the live sync counts.
 
 ## 5. Import the trade customers (1–2 hours incl. review)
 - [ ] Make `.env.live` on your PC: copy `.env`, then change
