@@ -1072,6 +1072,18 @@
       document.querySelectorAll("[data-cc-trade-order] [data-cc-lists]").forEach(function (n) { n.remove(); });
     }
     each("[data-cc-lists]", initCartLists);
+    // The Shopping lists block's site picker is for the empty cart: while the Trade order block (with its
+    // own "Delivering to") is showing, hide it. Themes hide/show the cart without reloading, so re-check.
+    var listSite = document.querySelector("[data-cc-lists-site]");
+    if (listSite) {
+      var syncSite = function () {
+        var order = document.querySelector("[data-cc-trade-order]");
+        listSite.hidden = !!(order && order.getClientRects().length);
+      };
+      syncSite();
+      document.addEventListener("cc:cart-changed", function () { setTimeout(syncSite, 300); });
+      window.addEventListener("load", syncSite);
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

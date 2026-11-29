@@ -6,6 +6,13 @@
 {%- endcomment -%}
 {%- if customer and customer.b2b? -%}
   <div class="cc-lists-block page-width">
+    {%- if block.settings.show_site_picker -%}
+      {%- comment -%}
+        Hidden by trade-portal.js while the Trade order block (with its own picker) is showing, so the
+        page has one picker: this one is for the empty cart.
+      {%- endcomment -%}
+      <div class="cc-lists-block__site" data-cc-lists-site>{%- render 'site-picker' -%}</div>
+    {%- endif -%}
     <div
       class="cc-lists"
       id="cc-lists"
@@ -27,6 +34,7 @@
   "name": "Shopping lists",
   "target": "section",
   "settings": [
+    { "type": "checkbox", "id": "show_site_picker", "label": "Show the delivery site picker when the cart is empty", "default": true },
     { "type": "checkbox", "id": "start_open", "label": "Show the lists open when the cart is empty", "default": true }
   ]
 }

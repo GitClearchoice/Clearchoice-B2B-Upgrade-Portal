@@ -151,3 +151,5 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 /* Shopping lists as its own block (Apps section on the cart page). */
 .cc-lists-block { margin: 1.5rem auto; }
 .cc-lists-block .cc-lists { margin: 0 auto; }
+.cc-lists-block__site[hidden] { display: none; }
+.cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: 40rem; margin: 0 auto 1rem; }
