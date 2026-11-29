@@ -52,7 +52,9 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       pageSize: PAGE,
       total,
       orders: rows.map((o) => {
-        const st = orderStatusView(o.status, o.unleashedStatus);
+        const podList = pods.get(o.id) ?? [];
+        const delivered = podList.length ? new Date(podList[0]!.at) : null;
+        const st = orderStatusView(o.status, o.unleashedStatus, delivered);
         return {
           id: o.id,
           placed: o.createdAt.toISOString(),
@@ -65,9 +67,9 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
           goodsExGst: Number(o.goodsExGst.toString()),
           status: st.label,
           tone: st.tone,
-          statusAt: (o.unleashedStatusAt ?? o.decidedAt ?? o.createdAt).toISOString(),
+          statusAt: (st.label === "Delivered" && delivered ? delivered : o.unleashedStatusAt ?? o.decidedAt ?? o.createdAt).toISOString(),
           decision: o.status === "rejected" ? { by: o.approverName, note: o.decisionNote } : null,
-          pods: pods.get(o.id) ?? [],
+          pods: podList,
           lines: (o.lines as unknown as Line[]).map((l) => ({ sku: l.sku, title: l.title ?? l.sku, quantity: l.quantity, unitExGst: l.unitExGst, lineExGst: l.lineExGst })),
         };
       }),

@@ -7,6 +7,7 @@ import { COMMITTED } from "./budget.server";
 import { shopifySites } from "./sites.server";
 import { approvalToken } from "../src/orders/approvalToken.ts";
 import { orderStatusView } from "../src/orders/orderStatus.ts";
+import { deliveredAt } from "./delivered.server";
 import {
   addMonths,
   dayLabel,
@@ -170,16 +171,17 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
     orderRange: range
       ? { from: range.from, to: range.to, label: range.from && range.to ? `${dayLabel(range.from)} – ${dayLabel(range.to)}` : range.from ? `from ${dayLabel(range.from)}` : `up to ${dayLabel(range.to!)}` }
       : null,
-    orders: (range
+    orders: await (async () => {
+      const list = range
       ? await prisma.tradeOrder.findMany({
           where: { shop, companyId, createdAt: { gte: range.start, lt: range.end }, ...(orderSites.length ? { locationId: { in: orderSites } } : siteFilter ? { locationId: siteFilter } : {}) },
           select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, unleashedStatus: true, buyerName: true },
           orderBy: { createdAt: "desc" },
           take: 200,
         })
-      : orders.filter((o) => fy.months.includes(sydneyMonth(o.createdAt)) && inOrders(o.locationId)).slice(0, 200)
-    )
-      .map((o) => ({
+      : orders.filter((o) => fy.months.includes(sydneyMonth(o.createdAt)) && inOrders(o.locationId)).slice(0, 200);
+      const delivered = await deliveredAt(list.map((o) => o.id));
+      return list.map((o) => ({
         id: o.id,
         placed: o.createdAt.toISOString(),
         site: o.siteName,
@@ -188,8 +190,9 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
         po: o.poNumber,
         buyer: o.buyerName,
         goodsExGst: Number(o.goodsExGst.toString()),
-        status: orderStatusView(o.status, o.unleashedStatus).label,
-      })),
+        status: orderStatusView(o.status, o.unleashedStatus, delivered.get(o.id) ?? null).label,
+      }));
+    })(),
     orderSites,
     exportUrl: appUrl && secret
       ? exportUrl(appUrl, secret, {
@@ -325,6 +328,7 @@ export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId
     "Product code", "Product description", "Product type", "Quantity", "Unit price ex GST", "Line total ex GST", "Order total ex GST",
   ];
   const rows: string[] = [];
+  const delivered = await deliveredAt(orders.map((o) => o.id));
   for (const o of orders) {
     const order = [
       o.createdAt.toLocaleDateString("en-AU", { timeZone: "Australia/Sydney" }),
@@ -334,7 +338,7 @@ export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId
       o.draftOrderName ?? "",
       o.poNumber,
       o.buyerName,
-      orderStatusView(o.status, o.unleashedStatus).label,
+      orderStatusView(o.status, o.unleashedStatus, delivered.get(o.id) ?? null).label,
       o.decidedAt ? o.approverName ?? "" : "",
     ];
     for (const l of o.lines as Line[]) {

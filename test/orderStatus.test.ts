@@ -32,3 +32,15 @@ test("status check interval: default twice a day, setting 1–168 hours", () => 
   assert.equal(statusCheckHours({ ORDER_STATUS_EVERY_HOURS: "0" }), 12);
   assert.equal(statusCheckHours({ ORDER_STATUS_EVERY_HOURS: "abc" }), 12);
 });
+
+test("a proof of delivery makes the order Delivered (the last stage), except when cancelled", () => {
+  const at = new Date("2026-11-25T00:00:00Z");
+  assert.deepEqual(orderStatusView("sent", "Completed", at), { label: "Delivered", tone: "success" });
+  assert.deepEqual(orderStatusView("sent", "Placed", at), { label: "Delivered", tone: "success" }, "POD before Unleashed says completed");
+  assert.deepEqual(orderStatusView("sent", null, at), { label: "Delivered", tone: "success" });
+  assert.deepEqual(orderStatusView("sent", "Deleted", at), { label: "Cancelled", tone: "critical" });
+  assert.equal(orderStatusView("awaiting-approval", null, at).label, "Waiting for approval", "not sent: a POD can't apply");
+  const now = new Date("2026-11-29T00:00:00Z");
+  assert.equal(statusEmailFor("Placed", "Completed", null, at, now, true), null, "no dispatched email after the POD");
+  assert.equal(statusEmailFor("Placed", "Deleted", null, at, now, true), "cancelled");
+});

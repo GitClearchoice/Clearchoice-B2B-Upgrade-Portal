@@ -123,6 +123,7 @@ const STATUS_ICON = {
   'Being processed': 'reorder',
   Backordered: 'alert-triangle',
   Dispatched: 'truck',
+  Delivered: 'delivered',
   Cancelled: 'x-circle',
   Declined: 'x-circle',
 };

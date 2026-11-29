@@ -3,6 +3,7 @@
 // an order is dispatched (Completed in Unleashed) or cancelled (Deleted).
 import prisma from "./db.server";
 import { emailer } from "./orders.server";
+import { deliveredAt } from "./delivered.server";
 import { unleashed } from "./po-summary.server";
 import { UnleashedError } from "../src/unleashed/client.ts";
 import { FINAL_UNLEASHED, normaliseUnleashedStatus, statusCheckHours, statusEmailFor } from "../src/orders/orderStatus.ts";
@@ -24,6 +25,7 @@ export async function checkOrderStatuses(now = new Date()): Promise<{ checked: n
   });
   if (!orders.length) return { checked: 0, changed: 0, emailed: 0 };
   const client = unleashed();
+  const delivered = await deliveredAt(orders.map((o) => o.id));
   let changed = 0;
   let emailed = 0;
   for (const o of orders) {
@@ -41,7 +43,7 @@ export async function checkOrderStatuses(now = new Date()): Promise<{ checked: n
       }
     }
     const prev = o.unleashedStatus;
-    const email = statusEmailFor(prev, next, o.statusNotified, o.createdAt, now);
+    const email = statusEmailFor(prev, next, o.statusNotified, o.createdAt, now, delivered.has(o.id));
     await prisma.tradeOrder.update({
       where: { id: o.id },
       data: {

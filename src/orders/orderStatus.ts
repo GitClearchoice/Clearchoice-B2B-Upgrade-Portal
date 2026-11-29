@@ -23,7 +23,13 @@ export const FINAL_UNLEASHED = ["Completed", "Deleted"];
 
 export type Tone = "neutral" | "info" | "warning" | "success" | "critical";
 
-export function orderStatusView(portal: string, unleashed: string | null | undefined): { label: string; tone: Tone } {
+/**
+ * @param delivered when a driver sent a proof of delivery for the order: the final stage, "Delivered",
+ * whatever Unleashed says (except a cancelled order, which stays Cancelled).
+ */
+export function orderStatusView(portal: string, unleashed: string | null | undefined, delivered: Date | null = null): { label: string; tone: Tone } {
+  if (portal === "sent" && unleashed === "Deleted") return { label: UNLEASHED_LABEL.Deleted!, tone: "critical" };
+  if (delivered && portal === "sent") return { label: "Delivered", tone: "success" };
   if (portal === "sent" && unleashed) {
     const label = UNLEASHED_LABEL[unleashed] ?? unleashed;
     const tone: Tone = unleashed === "Completed" ? "success" : unleashed === "Deleted" ? "critical" : unleashed === "Backordered" ? "warning" : "info";
@@ -52,9 +58,11 @@ export function statusEmailFor(
   alreadyNotified: string | null,
   placedAt: Date,
   now: Date,
+  delivered = false,
 ): "dispatched" | "cancelled" | null {
   if (!next || next === prev) return null;
-  const kind = next === "Completed" ? "dispatched" : next === "Deleted" ? "cancelled" : null;
+  // Already delivered (POD sent, which emailed them): a "dispatched" email afterwards would only confuse.
+  const kind = next === "Completed" ? (delivered ? null : "dispatched") : next === "Deleted" ? "cancelled" : null;
   if (!kind || alreadyNotified === next) return null;
   const firstSeen = prev == null;
   if (firstSeen && now.getTime() - placedAt.getTime() > 3 * 86_400_000) return null;
