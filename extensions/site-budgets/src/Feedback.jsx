@@ -39,7 +39,7 @@ export function FeedbackLink({ page }) {
     <s-stack direction="block" gap="base">
       {!open && (
         <s-stack direction="inline" gap="base">
-          <s-link onClick={() => { setOpen(true); setMsg({ tone: '', text: '' }); }}>Found a problem or have a suggestion? Send feedback</s-link>
+          <s-button variant="secondary" onClick={() => { setOpen(true); setMsg({ tone: '', text: '' }); }}>Send feedback</s-button>
         </s-stack>
       )}
       {msg.text && <s-banner tone={msg.tone}>{msg.text}</s-banner>}
