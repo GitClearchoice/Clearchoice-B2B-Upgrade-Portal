@@ -33,7 +33,9 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
   - Configuration file name: **live**
 
   This creates `shopify.app.live.toml`.
-- [ ] Send me the **client_id** line from that file (the Client ID isn't secret). **(Claude)** fills in the rest of the file (address, scopes, app proxy) and pushes it; then `git pull` again.
+- [x] Client ID sent: `fe997c96c19e2549d9d1bd7073d84866`. **(Claude)** filled in `shopify.app.live.toml` (29 Nov).
+- [ ] Your copy of `shopify.app.live.toml` is in the way of the finished one: delete it (`Remove-Item shopify.app.live.toml`), then `git pull`.
+- [ ] Make dev the CLI's default again: `npm run shopify app config use shopify.app.toml`. Don't deploy live until step 4.
 
 ## 3. Render: the live service (20 min)
 - [ ] Render dashboard → **New → Blueprint** → choose the GitHub repo → **Blueprint file path: `render.live.yaml`** → Apply.

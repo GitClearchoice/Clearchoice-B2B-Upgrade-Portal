@@ -1,0 +1,36 @@
+# LIVE app config (clearchoiceproducts.com), managed by Shopify CLI. The dev app is shopify.app.toml.
+# Deploy live only with:  npm run shopify app deploy -- --config live
+# Backend: Render service clearchoice-b2b-live (render.live.yaml), on LIVE Unleashed.
+# Keep application_url in step with LIVE_URL in extensions/*/src/appUrl.js.
+client_id = "fe997c96c19e2549d9d1bd7073d84866"
+name = "Clearchoice B2B Portal"
+application_url = "https://clearchoice-b2b-live.onrender.com"
+embedded = true
+
+[build]
+# Never point the live app at a development tunnel.
+automatically_update_urls_on_dev = false
+
+[access_scopes]
+# Same scopes as dev: the company import needs write_companies, write_customers, read_payment_terms.
+scopes = "read_products,write_draft_orders,write_companies,write_customers,read_payment_terms,write_app_proxy"
+
+[auth]
+redirect_urls = ["https://clearchoice-b2b-live.onrender.com/auth/callback"]
+
+# Storefront calls go to https://clearchoiceproducts.com/apps/b2b/... and Shopify forwards them, signed, to /proxy/...
+[app_proxy]
+url = "https://clearchoice-b2b-live.onrender.com/proxy"
+prefix = "apps"
+subpath = "b2b"
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
