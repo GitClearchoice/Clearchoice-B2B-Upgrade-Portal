@@ -2,15 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PodError, checkPhotos, driverToken, imageType, parseDocketNumber, podLinkSig, uniqueEmails, verifyDriverToken, verifyPodLink } from "../src/pod/pod.ts";
 
-test("docket numbers: invoice or sales order, tidied to Unleashed's format", () => {
-  assert.deepEqual(parseDocketNumber(" si-1234 "), { kind: "invoice", number: "SI-00001234" });
-  assert.deepEqual(parseDocketNumber("SI00012345"), { kind: "invoice", number: "SI-00012345" });
-  assert.deepEqual(parseDocketNumber("12345"), { kind: "invoice", number: "SI-00012345" });
-  assert.deepEqual(parseDocketNumber("so-778"), { kind: "order", number: "SO-00000778" });
-  assert.deepEqual(parseDocketNumber("INV-55"), { kind: "invoice", number: "INV-00000055" });
-  assert.deepEqual(parseDocketNumber("778", "order"), { kind: "order", number: "SO-00000778" });
-  assert.deepEqual(parseDocketNumber("SI-12", "order"), { kind: "invoice", number: "SI-00000012" }, "typed prefix wins");
-  assert.throws(() => parseDocketNumber("x", "order"), /sales order number/);
+test("docket numbers: digits, SI- or SO-; invoice and sales order share the digits", () => {
+  const both = (n: string) => ({ invoiceNumber: `SI-${n}`, orderNumber: `SO-${n}` });
+  assert.deepEqual(parseDocketNumber("12345"), { ...both("00012345"), typed: null });
+  assert.deepEqual(parseDocketNumber(" si-1234 "), { ...both("00001234"), typed: "invoice" });
+  assert.deepEqual(parseDocketNumber("SI00012345"), { ...both("00012345"), typed: "invoice" });
+  assert.deepEqual(parseDocketNumber("so-778"), { ...both("00000778"), typed: "order" });
+  assert.throws(() => parseDocketNumber("INV-55"), PodError);
   assert.throws(() => parseDocketNumber("hello"), PodError);
   assert.throws(() => parseDocketNumber(""), PodError);
 });

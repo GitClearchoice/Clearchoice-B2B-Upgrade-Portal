@@ -3,13 +3,12 @@ import { isDriver, jsonReply } from "../pod-driver.server";
 import { PodError, lookupDocket } from "../pod.server";
 import { UnleashedError } from "../../src/unleashed/client.ts";
 
-// GET /pod/lookup?n=<number>&kind=invoice|order (signed-in drivers): who the delivery is for, so the
+// GET /pod/lookup?n=<invoice or sales order number, or just the digits> (signed-in drivers): who the delivery is for, so the
 // driver can check it's the right one before taking photos.
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (!isDriver(request)) return jsonReply({ error: "Please sign in again", signIn: true }, 401);
   try {
-    const q = new URL(request.url).searchParams;
-    const d = await lookupDocket(q.get("n"), q.get("kind") === "order" ? "order" : "invoice");
+    const d = await lookupDocket(new URL(request.url).searchParams.get("n"));
     return jsonReply({
       invoiceNumber: d.invoiceNumber,
       invoiceStatus: d.invoiceStatus,

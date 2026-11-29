@@ -92,7 +92,6 @@ export default function PodPage() {
 function Driver() {
   const [name, setName] = useState("");
   const [docket, setDocket] = useState("");
-  const [kind, setKind] = useState<"invoice" | "order">("invoice");
   const [found, setFound] = useState<Found | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [note, setNote] = useState("");
@@ -103,10 +102,7 @@ function Driver() {
   const gallery = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try {
-      setName(localStorage.getItem("cc-pod-driver") ?? "");
-      if (localStorage.getItem("cc-pod-kind") === "order") setKind("order");
-    } catch { /* private mode */ }
+    try { setName(localStorage.getItem("cc-pod-driver") ?? ""); } catch { /* private mode */ }
   }, []);
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -122,11 +118,11 @@ function Driver() {
     e?.preventDefault();
     setError("");
     if (!name.trim()) { setError("Enter your name first."); return; }
-    if (!docket.trim()) { setError(`Enter the ${kind === "order" ? "sales order" : "invoice"} number from the docket.`); return; }
-    try { localStorage.setItem("cc-pod-driver", name.trim()); localStorage.setItem("cc-pod-kind", kind); } catch { /* ignore */ }
+    if (!docket.trim()) { setError("Enter the invoice or sales order number from the docket."); return; }
+    try { localStorage.setItem("cc-pod-driver", name.trim()); } catch { /* ignore */ }
     setBusy("Checking…");
     try {
-      setFound(await call(`/pod/lookup?n=${encodeURIComponent(docket)}&kind=${kind}`));
+      setFound(await call(`/pod/lookup?n=${encodeURIComponent(docket)}`));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -164,7 +160,6 @@ function Driver() {
     setBusy("Sending…");
     const form = new FormData();
     form.set("docket", found.invoiceNumber ?? found.salesOrderNumber ?? docket);
-    form.set("kind", found.invoiceNumber ? "invoice" : "order");
     form.set("driverName", name);
     form.set("note", note);
     photos.forEach((p, i) => form.append("photo", p.blob, `photo-${i + 1}.jpg`));
@@ -204,19 +199,10 @@ function Driver() {
               Your name
               <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} style={input} />
             </label>
-            <div style={label} role="radiogroup" aria-label="Number on the docket">
-              Number on the docket
-              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                {([["invoice", "Invoice (SI-)"], ["order", "Sales order (SO-)"]] as const).map(([k, text]) => (
-                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
-                    style={{ ...btn(kind === k), flex: 1, minHeight: 44, padding: "10px 12px", fontSize: 16 }}>{text}</button>
-                ))}
-              </div>
-            </div>
             <label style={label}>
-              {kind === "order" ? "Sales order number" : "Invoice number"}
-              <input value={docket} onChange={(e) => setDocket(e.target.value)} placeholder={kind === "order" ? "SO-00001234" : "SI-00012345"} autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="text" style={input} />
-              <span style={{ display: "block", fontWeight: 400, fontSize: 14, color: "#666", marginTop: 4 }}>{kind === "order" ? "Just the digits is fine." : "Just the digits is fine. Parked invoices can be used too."}</span>
+              Invoice or sales order number (on the docket)
+              <input value={docket} onChange={(e) => setDocket(e.target.value)} placeholder="12345" autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="text" style={input} />
+              <span style={{ display: "block", fontWeight: 400, fontSize: 14, color: "#666", marginTop: 4 }}>Just the digits is fine (SI- and SO- numbers are the same order). Parked invoices work too.</span>
             </label>
             {error && <p style={{ color: RED, fontWeight: 700 }}>{error}</p>}
             <p><button type="submit" disabled={!!busy} style={btn(true, !!busy)}>{busy || "Find delivery"}</button></p>

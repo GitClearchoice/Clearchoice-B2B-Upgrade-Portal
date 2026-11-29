@@ -8,16 +8,17 @@ export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 export class PodError extends Error {}
 
 /**
- * The number the driver typed, from the delivery docket: an invoice number ("si-1234", "SI-00001234",
- * just "1234") or a sales order number ("SO-1234"). Unleashed pads them to 8 digits.
+ * The number the driver typed from the docket: "12345", "si-12345", "SI-00012345" or "SO-12345".
+ * At Clearchoice an order's invoice and sales order share the digits (SI-00012345 = SO-00012345), so
+ * both numbers are worked out; the lookup tries the invoice first, then the sales order.
+ * Unleashed pads them to 8 digits.
  */
-export function parseDocketNumber(raw: unknown, as: "invoice" | "order" = "invoice"): { kind: "invoice" | "order"; number: string } {
+export function parseDocketNumber(raw: unknown): { invoiceNumber: string; orderNumber: string; typed: "invoice" | "order" | null } {
   const s = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
-  const m = /^(?:([A-Z]{1,4})-?)?(\d{1,10})$/.exec(s);
-  if (!m) throw new PodError(as === "order" ? "Enter the sales order number from the delivery docket, e.g. SO-00001234" : "Enter the invoice number from the delivery docket, e.g. SI-00012345");
-  // Just digits: the kind the driver chose. A typed prefix (SI-, SO-) wins.
-  const prefix = m[1] ?? (as === "order" ? "SO" : "SI");
-  return { kind: prefix === "SO" ? "order" : "invoice", number: `${prefix}-${m[2]!.padStart(8, "0")}` };
+  const m = /^(?:(SI|SO)-?)?(\d{1,10})$/.exec(s);
+  if (!m) throw new PodError("Enter the invoice or sales order number from the docket, e.g. 12345");
+  const digits = m[2]!.padStart(8, "0");
+  return { invoiceNumber: `SI-${digits}`, orderNumber: `SO-${digits}`, typed: m[1] === "SO" ? "order" : m[1] === "SI" ? "invoice" : null };
 }
 
 /** What kind of image the bytes are (by their first bytes, not the file name). */
