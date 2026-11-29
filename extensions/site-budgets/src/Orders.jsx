@@ -130,6 +130,14 @@ function OrderCard({ o }) {
         <s-text color="subdued">{[o.so || o.reference, poLabel(o.po), o.buyer].filter(Boolean).join(' · ')}</s-text>
         {o.status !== 'Waiting for approval' && o.statusAt !== o.placed && <s-text color="subdued">{o.status} {date(o.statusAt)}</s-text>}
         {o.decision && <s-text color="subdued">Declined by {o.decision.by || 'your head-office admin'}{o.decision.note ? `: ${o.decision.note}` : ''}</s-text>}
+        {(o.pods || []).map((p, i) => (
+          <s-stack key={p.id} direction="inline" gap="small-200" alignItems="center">
+            <s-icon type="delivered" size="small" />
+            {p.url
+              ? <s-link href={p.url} target="_blank">Proof of delivery{o.pods.length > 1 ? ` ${i + 1}` : ''} ({p.photos} photo{p.photos === 1 ? '' : 's'}, {date(p.at)})</s-link>
+              : <s-text>Proof of delivery {date(p.at)}</s-text>}
+          </s-stack>
+        ))}
         <s-link onClick={() => setOpen(!open)}>{open ? 'Hide products' : `Show products (${o.lines.length})`}</s-link>
         {open && (
           <s-stack direction="block" gap="small-300">

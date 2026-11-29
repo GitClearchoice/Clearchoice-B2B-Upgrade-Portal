@@ -323,3 +323,41 @@ export function orderStatusEmail(o: OrderSummary, kind: "dispatched" | "cancelle
     text: `${intro}\n\n${detailsText(o)}\n\n${linesText(o)}`,
   };
 }
+
+export interface PodDetails {
+  reference: string; // "Invoice SI-00012345 · Order SO-00001234"
+  customerName: string | null;
+  deliveryName: string | null;
+  deliveredAt: Date;
+  driverName: string;
+  note: string | null;
+  photoCount: number;
+  pdfUrl: string | null;
+  staffNote: string | null;
+}
+
+/** To the site's managers and the head-office admin (or the customer): proof of delivery with photos. */
+export function podEmail(p: PodDetails): Email {
+  const at = p.deliveredAt.toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const where = p.deliveryName ?? p.customerName ?? "your site";
+  const ref = p.reference.split(" · ")[0]?.replace(/^(Invoice|Order) /, "") ?? "";
+  const subject = `Delivered: ${where}${ref ? ` (${ref})` : ""}`;
+  const intro = `Your Clearchoice delivery to ${where} was delivered on ${at}. The proof of delivery (${p.photoCount} photo${p.photoCount === 1 ? "" : "s"}) is attached.`;
+  const rows: [string, string | null][] = [
+    ["Delivery", p.reference],
+    ["Customer", p.customerName],
+    ["Delivered to", p.deliveryName],
+    ["Delivered", `${at} (Sydney time)`],
+    ["Driver", p.driverName],
+    ["Driver's note", p.note],
+  ];
+  const table = `<table style="font-size:14px;margin:8px 0">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#777;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:3px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
+  const button = p.pdfUrl
+    ? `<p style="margin:20px 0"><a href="${esc(p.pdfUrl)}" style="display:inline-block;padding:10px 22px;background:${BRAND};color:#fff;text-decoration:none;font-weight:bold;border-radius:999px">Download proof of delivery (PDF)</a></p>`
+    : "";
+  return {
+    subject,
+    html: layout("Proof of delivery", `${p.staffNote ? `<p style="color:${BRAND}"><b>${esc(p.staffNote)}</b></p>` : ""}<p>${esc(intro)}</p>${table}${button}<p style="color:#777;font-size:13px">Something not right with this delivery? Reply to this email or call us on 02 9557 0111.</p>`),
+    text: `${p.staffNote ? `${p.staffNote}\n\n` : ""}${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}${p.pdfUrl ? `\n\nDownload the proof of delivery (PDF): ${p.pdfUrl}` : ""}\n\nSomething not right with this delivery? Reply to this email or call us on 02 9557 0111.`,
+  };
+}

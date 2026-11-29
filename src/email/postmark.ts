@@ -9,6 +9,8 @@ export interface EmailMessage {
   replyTo?: string;
   /** Postmark tag, e.g. "approval-request" (shows in Postmark's activity). */
   tag?: string;
+  /** Files to attach (Postmark: 10 MB per message in total). */
+  attachments?: { name: string; contentType: string; content: Uint8Array }[];
 }
 
 export interface EmailSender {
@@ -33,6 +35,9 @@ export class PostmarkSender implements EmailSender {
         TextBody: msg.text,
         ReplyTo: msg.replyTo,
         Tag: msg.tag,
+        ...(msg.attachments?.length
+          ? { Attachments: msg.attachments.map((a) => ({ Name: a.name, ContentType: a.contentType, Content: Buffer.from(a.content).toString("base64") })) }
+          : {}),
         MessageStream: this.opts.messageStream ?? "outbound",
       }),
     });
@@ -50,6 +55,7 @@ export class LogSender implements EmailSender {
     this.log = log;
   }
   async send(msg: EmailMessage) {
-    this.log(`[email not sent: no POSTMARK_SERVER_TOKEN] to=${msg.to} subject="${msg.subject}"\n${msg.text}`);
+    const files = msg.attachments?.length ? `\n[attachments: ${msg.attachments.map((a) => `${a.name} (${Math.round(a.content.length / 1024)} KB)`).join(", ")}]` : "";
+    this.log(`[email not sent: no POSTMARK_SERVER_TOKEN] to=${msg.to} subject="${msg.subject}"\n${msg.text}${files}`);
   }
 }

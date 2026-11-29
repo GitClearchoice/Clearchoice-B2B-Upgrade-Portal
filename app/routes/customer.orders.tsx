@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { customerContext, handleCustomer, json } from "../customer-auth.server";
 import { openSites } from "../customer-budgets.server";
+import { podsForOrders } from "../pod.server";
 import { orderStatusView } from "../../src/orders/orderStatus.ts";
 import { parseDateRange } from "../../src/orders/budget.ts";
 
@@ -39,6 +40,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
       prisma.tradeOrder.count({ where }),
     ]);
     type Line = { sku: string; title?: string; quantity: number; unitExGst: number; lineExGst: number };
+    const pods = await podsForOrders(rows.map((o) => o.id));
     return c.cors(json({
       trade: true,
       isAdmin: c.isAdmin,
@@ -65,6 +67,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
           tone: st.tone,
           statusAt: (o.unleashedStatusAt ?? o.decidedAt ?? o.createdAt).toISOString(),
           decision: o.status === "rejected" ? { by: o.approverName, note: o.decisionNote } : null,
+          pods: pods.get(o.id) ?? [],
           lines: (o.lines as unknown as Line[]).map((l) => ({ sku: l.sku, title: l.title ?? l.sku, quantity: l.quantity, unitExGst: l.unitExGst, lineExGst: l.lineExGst })),
         };
       }),

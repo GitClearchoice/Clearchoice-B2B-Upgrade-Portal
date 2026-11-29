@@ -266,3 +266,38 @@ model Feedback {
   @@index([shop, companyId, createdAt])
   @@index([shop, createdAt])
 }
+
+// Proof of delivery: up to 3 photos a driver took at delivery, filed under the Unleashed invoice (and the
+// portal order when it was a trade portal order). Emailed to the site's managers and the head-office admin
+// (or, for other orders, the Unleashed customer's email) and downloadable as a PDF.
+model Pod {
+  id               String     @id @default(cuid())
+  shop             String
+  invoiceNumber    String?
+  salesOrderNumber String?
+  tradeOrderId     String? // portal order (TradeOrder.id), if it was one
+  customerCode     String?
+  customerName     String?
+  deliveryName     String? // the site / delivery name on the order
+  driverName       String
+  note             String?
+  emailedTo        Json? // addresses the POD email went to
+  createdAt        DateTime   @default(now())
+  photos           PodPhoto[]
+
+  @@index([shop, createdAt])
+  @@index([tradeOrderId])
+  @@index([invoiceNumber])
+  @@index([salesOrderNumber])
+}
+
+model PodPhoto {
+  id       String @id @default(cuid())
+  podId    String
+  pod      Pod    @relation(fields: [podId], references: [id], onDelete: Cascade)
+  position Int
+  mime     String
+  bytes    Bytes
+
+  @@index([podId])
+}
