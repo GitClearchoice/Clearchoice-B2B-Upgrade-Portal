@@ -1067,22 +1067,20 @@
     each("[data-cc-card-prices]", initCardPrices);
     each("[data-cc-trade-price]", initProductPrice);
     each("[data-cc-trade-order]", initTradeOrder);
-    // A separate Shopping lists block replaces the Trade order block's own panel (show lists once).
-    if (document.querySelector("[data-cc-lists-standalone]")) {
-      document.querySelectorAll("[data-cc-trade-order] [data-cc-lists]").forEach(function (n) { n.remove(); });
-    }
     each("[data-cc-lists]", initCartLists);
-    // The Shopping lists block's site picker is for the empty cart: while the Trade order block (with its
-    // own "Delivering to") is showing, hide it. Themes hide/show the cart without reloading, so re-check.
-    var listSite = document.querySelector("[data-cc-lists-site]");
-    if (listSite) {
-      var syncSite = function () {
+    // The Shopping lists block (with its own "Delivering to") is for the empty cart, when the theme hides the
+    // cart and the Trade order block. While the Trade order block is showing, its own lists panel and site
+    // picker are used and the separate block steps aside. Themes show/hide the cart without reloading.
+    var listsBlocks = document.querySelectorAll("[data-cc-lists-block]");
+    if (listsBlocks.length) {
+      var syncBlocks = function () {
         var order = document.querySelector("[data-cc-trade-order]");
-        listSite.hidden = !!(order && order.getClientRects().length);
+        var orderShowing = !!(order && order.getClientRects().length);
+        listsBlocks.forEach(function (b) { b.hidden = orderShowing; });
       };
-      syncSite();
-      document.addEventListener("cc:cart-changed", function () { setTimeout(syncSite, 300); });
-      window.addEventListener("load", syncSite);
+      syncBlocks();
+      document.addEventListener("cc:cart-changed", function () { setTimeout(syncBlocks, 300); });
+      window.addEventListener("load", syncBlocks);
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

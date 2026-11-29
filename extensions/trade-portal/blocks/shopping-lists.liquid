@@ -1,17 +1,17 @@
 {%- comment -%}
   Shopping lists for the buyer's current delivery site, as a block of its own. Themes often hide the
   cart's own sections (and the Trade order block in them) when the cart is empty; put this block in an
-  Apps section on the cart page so buyers can still fill an empty cart from a list. When this block is
-  on the page, the Trade order block's own lists panel is left out (so lists show once).
+  Apps section on the cart page so buyers can still fill an empty cart from a list. When the Trade order block is
+  showing, this block steps aside and the Trade order block's own panel (above the quote buttons) is used.
 {%- endcomment -%}
 {%- if customer and customer.b2b? -%}
-  <div class="cc-lists-block">
+  <div class="cc-lists-block" data-cc-lists-block>
     {%- if block.settings.show_site_picker -%}
       {%- comment -%}
-        Hidden by trade-portal.js while the Trade order block (with its own picker) is showing, so the
-        page has one picker: this one is for the empty cart.
+        The whole block is hidden by trade-portal.js while the Trade order block (with its own picker and
+        lists panel) is showing: this block is for the empty cart.
       {%- endcomment -%}
-      <div class="cc-lists-block__site" data-cc-lists-site>{%- render 'site-picker' -%}</div>
+      <div class="cc-lists-block__site">{%- render 'site-picker' -%}</div>
     {%- endif -%}
     <div
       class="cc-lists"

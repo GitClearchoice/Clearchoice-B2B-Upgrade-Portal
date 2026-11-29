@@ -151,7 +151,7 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 /* Centred on its own whatever the theme's Apps section is (block, flex row or grid with side columns). */
 .cc-lists-block { box-sizing: border-box; width: 100%; max-width: 42rem; margin: 1.5rem auto; padding: 0 1rem; grid-column: 1 / -1; justify-self: center; text-align: left; }
 .cc-lists-block .cc-lists { max-width: none; margin: 0; }
-.cc-lists-block__site[hidden] { display: none; }
+.cc-lists-block[hidden] { display: none !important; }
 .cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: none; margin: 0 0 1rem; }
 .cc-site-picker__current strong { min-width: 0; overflow-wrap: anywhere; }
 .cc-site-picker__change { flex-shrink: 0; }
