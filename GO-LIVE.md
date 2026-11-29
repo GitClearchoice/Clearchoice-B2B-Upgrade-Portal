@@ -39,17 +39,18 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
 - [ ] Make dev the CLI's default again: `npm run shopify app config use shopify.app.toml`. Don't deploy live until step 4.
 
 ## 3. Render: the live service (20 min)
-- [ ] Render dashboard → **New → Blueprint** → choose the GitHub repo → **Blueprint file path: `render.live.yaml`** → Apply.
-- [ ] Fill in the values it asks for:
+- [x] Render dashboard → **New → Blueprint** → choose the GitHub repo → **Blueprint file path: `render.live.yaml`** → Apply.
+- [x] Fill in the values it asks for:
   - `UNLEASHED_API_ID`, `UNLEASHED_API_KEY`: **live** Unleashed (Integration → Unleashed API Access). Asked twice: web service and sync job.
   - `SHOPIFY_API_KEY`: the live app's Client ID. `SHOPIFY_API_SECRET`: its Client secret (Dev Dashboard → the live app → Settings).
   - `SHOPIFY_APP_URL`: `https://clearchoice-b2b-live.onrender.com`
   - `POSTMARK_SERVER_TOKEN`: the same token as dev. `STAFF_EMAIL`: who gets staff emails.
   - `POD_DRIVER_PIN`: a new PIN for the drivers (different from the dev one).
   - Optional: `FEEDBACK_EMAIL`, `FEEDBACK_LIMIT_*`, `ORDER_STATUS_EVERY_HOURS`.
-- [ ] When the web service is up, check its address at the top of its page. **If it isn't exactly `https://clearchoice-b2b-live.onrender.com`, tell me (Claude)**: the account pages and app config need the real one.
-- [ ] Check the warehouse: Render → clearchoice-b2b-live → Environment → `UNLEASHED_WAREHOUSE` must match the warehouse name in live Unleashed exactly (now: "Clearchoice Factory").
-- [ ] **clearchoice-b2b-live-sync** (cron job) → **Trigger Run**. It loads live products, prices and customers (takes a few minutes).
+- [x] When the web service is up, check its address at the top of its page. **If it isn't exactly `https://clearchoice-b2b-live.onrender.com`, tell me (Claude)**: the account pages and app config need the real one.
+- [x] Check the warehouse: Render → clearchoice-b2b-live → Environment → `UNLEASHED_WAREHOUSE` must match the warehouse name in live Unleashed exactly (now: "Clearchoice Factory").
+- [x] **clearchoice-b2b-live-sync** (cron job) → **Trigger Run**. It loads live products, prices and customers (takes a few minutes).
+  Done 30 Nov: https://clearchoice-b2b-live.onrender.com; first sync 9,025 products, 2,839 customers, 4,323 customer price lines, 10 quantity prices.
 
 ## 4. Deploy and install the live app (15 min)
 - [ ] On your PC: `npm run shopify app deploy -- --config live` → **Yes** to release.
