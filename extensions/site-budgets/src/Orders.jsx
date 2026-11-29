@@ -115,6 +115,18 @@ export function MyOrders({ tabs, heading = 'My orders' }) {
   );
 }
 
+// Customer account badges only come in grey or red, so each status also gets its own icon.
+const STATUS_ICON = {
+  'Waiting for approval': 'clock',
+  'Sending to Clearchoice': 'upload',
+  'Received by Clearchoice': 'order',
+  'Being processed': 'reorder',
+  Backordered: 'alert-triangle',
+  Dispatched: 'truck',
+  Cancelled: 'x-circle',
+  Declined: 'x-circle',
+};
+
 function OrderCard({ o }) {
   const [open, setOpen] = useState(false);
   return (
@@ -125,7 +137,7 @@ function OrderCard({ o }) {
             <s-text type="strong">{date(o.placed)} · {money(o.goodsExGst)} ex GST</s-text>
             <s-text>{o.site}</s-text>
           </s-stack>
-          <s-badge tone={o.tone}>{o.status}</s-badge>
+          <s-badge tone={o.tone === 'critical' ? 'critical' : 'neutral'} icon={STATUS_ICON[o.status] || 'order'}>{o.status}</s-badge>
         </s-grid>
         <s-text color="subdued">{[o.so || o.reference, poLabel(o.po), o.buyer].filter(Boolean).join(' · ')}</s-text>
         {o.status !== 'Waiting for approval' && o.statusAt !== o.placed && <s-text color="subdued">{o.status} {date(o.statusAt)}</s-text>}
