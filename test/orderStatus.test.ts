@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normaliseUnleashedStatus, orderStatusView, statusEmailFor } from "../src/orders/orderStatus.ts";
+import { normaliseUnleashedStatus, orderStatusView, statusCheckHours, statusEmailFor } from "../src/orders/orderStatus.ts";
 
 test("buyer-facing status: portal first, then Unleashed", () => {
   assert.deepEqual(orderStatusView("awaiting-approval", null), { label: "Waiting for approval", tone: "warning" });
@@ -24,4 +24,11 @@ test("emails only for dispatched / cancelled, once, not for old orders first see
   assert.equal(statusEmailFor(null, "Completed", null, placed, now), null, "old order seen for the first time");
   assert.equal(statusEmailFor(null, "Completed", null, new Date("2026-11-28T00:00:00Z"), now), "dispatched", "new order completed before the first check");
   assert.equal(statusEmailFor("Completed", "Completed", null, placed, now), null);
+});
+
+test("status check interval: default twice a day, setting 1–168 hours", () => {
+  assert.equal(statusCheckHours({}), 12);
+  assert.equal(statusCheckHours({ ORDER_STATUS_EVERY_HOURS: "6" }), 6);
+  assert.equal(statusCheckHours({ ORDER_STATUS_EVERY_HOURS: "0" }), 12);
+  assert.equal(statusCheckHours({ ORDER_STATUS_EVERY_HOURS: "abc" }), 12);
 });

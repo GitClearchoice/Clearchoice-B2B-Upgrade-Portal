@@ -1,11 +1,11 @@
-// Order progress for buyers: about every hour, check the Unleashed sales order status of trade orders
+// Order progress for buyers: twice a day (ORDER_STATUS_EVERY_HOURS, default 12), check the Unleashed sales order status of trade orders
 // that are in Unleashed and not finished yet, record it (My orders shows it), and email the buyer when
 // an order is dispatched (Completed in Unleashed) or cancelled (Deleted).
 import prisma from "./db.server";
 import { emailer } from "./orders.server";
 import { unleashed } from "./po-summary.server";
 import { UnleashedError } from "../src/unleashed/client.ts";
-import { FINAL_UNLEASHED, normaliseUnleashedStatus, statusEmailFor } from "../src/orders/orderStatus.ts";
+import { FINAL_UNLEASHED, normaliseUnleashedStatus, statusCheckHours, statusEmailFor } from "../src/orders/orderStatus.ts";
 import { orderStatusEmail } from "../src/email/templates.ts";
 import type { TradeOrderLine } from "../src/orders/placeOrder.ts";
 
@@ -80,7 +80,12 @@ declare global {
   // eslint-disable-next-line no-var
   var orderStatusTimer: ReturnType<typeof setInterval> | undefined;
 }
-/** Every hour in the web process (ORDER_STATUS_DISABLED=1 turns it off). */
+
+/**
+ * Runs the check when the last one is older than ORDER_STATUS_EVERY_HOURS. Looked at every 30 minutes;
+ * the last check time comes from the database, so restarts and deploys don't cause extra Unleashed calls.
+ * ORDER_STATUS_DISABLED=1 turns it off.
+ */
 export function startOrderStatusLoop() {
   if (globalThis.orderStatusTimer || process.env.ORDER_STATUS_DISABLED === "1") return;
   if (!process.env.UNLEASHED_API_ID || !process.env.UNLEASHED_API_KEY) return;
@@ -89,6 +94,9 @@ export function startOrderStatusLoop() {
     if (running) return;
     running = true;
     try {
+      const last = await prisma.tradeOrder.aggregate({ _max: { statusCheckedAt: true } });
+      const lastAt = last._max.statusCheckedAt;
+      if (lastAt && Date.now() - lastAt.getTime() < statusCheckHours(process.env) * 3600_000 - 5 * 60_000) return;
       const r = await checkOrderStatuses();
       if (r.checked) console.log(`[order-status] checked ${r.checked}, ${r.changed} changed, ${r.emailed} emailed`);
     } catch (e) {
@@ -97,6 +105,6 @@ export function startOrderStatusLoop() {
       running = false;
     }
   };
-  globalThis.orderStatusTimer = setInterval(tick, 60 * 60_000);
+  globalThis.orderStatusTimer = setInterval(tick, 30 * 60_000);
   setTimeout(tick, 2 * 60_000);
 }

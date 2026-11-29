@@ -1,6 +1,6 @@
 // What a buyer sees about an order's progress. Before it reaches Clearchoice the portal's own status
 // applies (waiting for approval, declined, sending); once it's in Unleashed, the sales order's status
-// (checked about hourly) takes over. In Clearchoice's process "Completed" in Unleashed = dispatched.
+// (checked twice a day by default) takes over. In Clearchoice's process "Completed" in Unleashed = dispatched.
 
 export const PORTAL_LABEL: Record<string, string> = {
   "awaiting-approval": "Waiting for approval",
@@ -59,4 +59,10 @@ export function statusEmailFor(
   const firstSeen = prev == null;
   if (firstSeen && now.getTime() - placedAt.getTime() > 3 * 86_400_000) return null;
   return kind;
+}
+
+/** Hours between status checks: ORDER_STATUS_EVERY_HOURS (1–168), default 12 (twice a day). */
+export function statusCheckHours(env: Record<string, string | undefined> = {}): number {
+  const n = Number(env.ORDER_STATUS_EVERY_HOURS);
+  return Number.isFinite(n) && n >= 1 && n <= 168 ? n : 12;
 }

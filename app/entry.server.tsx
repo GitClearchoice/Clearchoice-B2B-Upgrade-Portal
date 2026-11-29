@@ -14,7 +14,7 @@ import { startOrderStatusLoop } from "./order-status.server";
 startOrderRetryLoop();
 startSiteSyncLoop();
 startPoSummaryLoop();
-// Unleashed sales order status for My orders, and dispatched / cancelled emails (hourly).
+// Unleashed sales order status for My orders, and dispatched / cancelled emails (twice a day).
 startOrderStatusLoop();
 
 export const streamTimeout = 5000;
