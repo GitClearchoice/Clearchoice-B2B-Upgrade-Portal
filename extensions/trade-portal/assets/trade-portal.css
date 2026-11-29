@@ -155,3 +155,12 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: none; margin: 0 0 1rem; }
 .cc-site-picker__current strong { min-width: 0; overflow-wrap: anywhere; }
 .cc-site-picker__change { flex-shrink: 0; }
+/* ---------- Feedback button ---------- */
+.cc-feedback-btn { position: fixed; bottom: 1rem; z-index: 2147482000; padding: .6rem 1.1rem; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; color: #fff; background: #e40046; border: 2px solid #fff; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
+.cc-feedback-btn--left { left: 1rem; }
+.cc-feedback-btn--right { right: 1rem; }
+.cc-feedback-btn:hover, .cc-feedback-btn:focus-visible { background: #c8003d; }
+.cc-feedback-btn:focus-visible { outline: 3px solid rgba(228,0,70,.45); outline-offset: 2px; }
+.cc-feedback textarea { box-sizing: border-box; width: 100%; padding: .5rem; font: inherit; border: 1px solid rgba(0,0,0,.3); border-radius: 6px; resize: vertical; }
+.cc-feedback__page { margin: -.25rem 0 .75rem; font-size: .85em; opacity: .7; overflow-wrap: anywhere; }
+@media print { .cc-feedback-btn { display: none; } }

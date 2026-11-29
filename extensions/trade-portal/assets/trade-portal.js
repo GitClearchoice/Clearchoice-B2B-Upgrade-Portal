@@ -1012,6 +1012,93 @@
     });
   }
 
+  // ---------- Feedback button (every page, trade buyers) ----------
+  // Problems and suggestions go to the app (/apps/b2b/feedback): saved, and emailed to Clearchoice staff.
+  function initFeedback(cfg) {
+    var proxy = cfg.dataset.proxy;
+    var location = cfg.dataset.location;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cc-feedback-btn cc-feedback-btn--" + (cfg.dataset.position === "right" ? "right" : "left");
+    btn.textContent = cfg.dataset.label || "Feedback";
+    btn.setAttribute("aria-haspopup", "dialog");
+    document.body.appendChild(btn);
+
+    var draft = { kind: "", message: "" };
+    btn.addEventListener("click", function () {
+      var lastFocus = document.activeElement;
+      var modal = document.createElement("div");
+      modal.className = "cc-list-modal cc-feedback";
+      var kinds = [["problem", "Something's not right"], ["suggestion", "Suggestion"], ["other", "Other"]];
+      modal.innerHTML =
+        "<div class='cc-list-modal__box' role='dialog' aria-modal='true' aria-labelledby='cc-feedback-title'>" +
+        "<button type='button' class='cc-list-modal__close' aria-label='Close' data-close>&times;</button>" +
+        "<h3 id='cc-feedback-title'>Send us feedback</h3>" +
+        "<div data-body>" +
+        "<p class='cc-list-modal__site'>Found something wrong, or have an idea to make ordering easier? Tell us and our team will look at it.</p>" +
+        "<fieldset class='cc-list-choices'><legend>What's it about?</legend>" +
+        kinds.map(function (k) {
+          return "<label><input type='radio' name='cc-feedback-kind' value='" + k[0] + "'" + (draft.kind === k[0] ? " checked" : "") + "> " + esc(k[1]) + "</label>";
+        }).join("") +
+        "</fieldset>" +
+        "<label class='cc-list-field'><span>Your feedback</span><textarea rows='5' maxlength='4000' data-message placeholder='What happened, or what would you like us to change?'>" + esc(draft.message) + "</textarea></label>" +
+        "<p class='cc-feedback__page'>We'll include the page you're on: <span>" + esc(window.location.pathname) + "</span></p>" +
+        "<p class='cc-trade-order__error' role='alert' data-error hidden></p>" +
+        "<div class='cc-list-actions'><button type='button' class='cc-btn cc-btn--primary' data-send>Send feedback</button>" +
+        "<button type='button' class='cc-btn' data-close>Cancel</button></div></div></div>";
+      document.body.appendChild(modal);
+      var body = modal.querySelector("[data-body]");
+      var text = modal.querySelector("[data-message]");
+      function close() {
+        if (text && document.body.contains(text)) {
+          draft.message = text.value;
+          var k = modal.querySelector("input[name='cc-feedback-kind']:checked");
+          draft.kind = k ? k.value : draft.kind;
+        }
+        modal.remove();
+        document.removeEventListener("keydown", onKey);
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+      function onKey(e) { if (e.key === "Escape") close(); }
+      document.addEventListener("keydown", onKey);
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal || (e.target.closest && e.target.closest("[data-close]"))) close();
+      });
+      (modal.querySelector("input[name='cc-feedback-kind']:checked") ? text : modal.querySelector("input[name='cc-feedback-kind']")).focus();
+
+      var send = modal.querySelector("[data-send]");
+      var err = modal.querySelector("[data-error]");
+      function fail(msg) { err.textContent = msg; err.hidden = false; send.disabled = false; send.textContent = "Send feedback"; }
+      send.addEventListener("click", function () {
+        err.hidden = true;
+        var k = modal.querySelector("input[name='cc-feedback-kind']:checked");
+        if (!k) return fail("Choose what your feedback is about");
+        if (text.value.replace(/\s+/g, "").length < 5) { text.focus(); return fail("Please tell us a little more"); }
+        send.disabled = true;
+        send.textContent = "Sending…";
+        fetch(proxy + "/feedback", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ kind: k.value, message: text.value, pageUrl: window.location.href, location: location }),
+        })
+          .then(function (r) {
+            return readJson(r).then(function (b) {
+              if (!r.ok) throw new Error(b.error || "Your feedback couldn't be sent. Please try again.");
+              return b;
+            });
+          })
+          .then(function (b) {
+            draft = { kind: "", message: "" };
+            text = null;
+            body.innerHTML = "<p class='cc-list-modal__done'>" + esc(b.message) + "</p><div class='cc-list-actions'><button type='button' class='cc-btn cc-btn--primary' data-close>Close</button></div>";
+            body.querySelector("[data-close]").focus();
+          })
+          .catch(function (e) { fail(/^Prices unavailable/.test(e.message) ? "Your feedback couldn't be sent. Please try again." : e.message); });
+      });
+    });
+  }
+
   // ---------- Site picker (cart page, buyers with several sites) ----------
   function initSitePicker(el) {
     var toggle = el.querySelector("[data-cc-site-toggle]");
@@ -1064,6 +1151,7 @@
   }
   function init() {
     each("[data-cc-site-picker]", initSitePicker);
+    each("[data-cc-feedback]", initFeedback);
     each("[data-cc-card-prices]", initCardPrices);
     each("[data-cc-trade-price]", initProductPrice);
     each("[data-cc-trade-order]", initTradeOrder);

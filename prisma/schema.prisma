@@ -234,3 +234,26 @@ model ShoppingListItem {
   @@unique([listId, variantId])
   @@index([listId])
 }
+
+// Feedback from trade customers ("Something's not right" / "Suggestion"), from the store's Feedback button or
+// the Company Management page. Emailed to staff and listed on the app's Feedback page.
+model Feedback {
+  id            String   @id @default(cuid())
+  shop          String
+  kind          String // problem | suggestion | other
+  message       String
+  pageUrl       String?
+  source        String // store | account
+  customerName  String
+  customerEmail String?
+  companyId     String?
+  companyName   String?
+  siteName      String?
+  status        String   @default("new") // new | in_progress | done
+  staffNote     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([shop, status, createdAt])
+  @@index([shop, customerEmail, createdAt])
+}

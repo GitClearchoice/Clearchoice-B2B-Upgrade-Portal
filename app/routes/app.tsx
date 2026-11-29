@@ -20,6 +20,7 @@ export default function App() {
       <s-app-nav>
         <s-link href="/app">Home</s-link>
         <s-link href="/app/budgets">Site budgets</s-link>
+        <s-link href="/app/feedback">Feedback</s-link>
       </s-app-nav>
       <Outlet />
     </AppProvider>

@@ -276,3 +276,36 @@ export function siteReadyEmail(p: { name: string; companyName: string; siteName:
     text: `${intro}${p.applied.length ? `\n\n${p.applied.join("\n")}` : ""}`,
   };
 }
+
+export interface FeedbackDetails {
+  kindLabel: string;
+  message: string;
+  customerName: string;
+  customerEmail: string | null;
+  companyName: string | null;
+  siteName: string | null;
+  pageUrl: string | null;
+  source: string;
+  adminUrl: string | null;
+}
+
+/** To Clearchoice staff: a trade customer sent feedback (reply goes straight to the customer). */
+export function feedbackEmail(f: FeedbackDetails): Email {
+  const subject = `Feedback (${f.kindLabel}): ${f.companyName ?? f.customerName}`;
+  const rows: [string, string | null | undefined][] = [
+    ["From", `${f.customerName}${f.customerEmail ? ` <${f.customerEmail}>` : ""}`],
+    ["Company", f.companyName],
+    ["Site", f.siteName],
+    ["Page", f.pageUrl],
+    ["Sent from", f.source],
+  ];
+  const table = `<table style="font-size:14px;margin:8px 0">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#777;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:3px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
+  const button = f.adminUrl
+    ? `<p style="margin:20px 0"><a href="${esc(f.adminUrl)}" style="display:inline-block;padding:10px 22px;background:${BRAND};color:#fff;text-decoration:none;font-weight:bold;border-radius:999px">Open the Feedback page</a></p>`
+    : "";
+  return {
+    subject,
+    html: layout(f.kindLabel, `<blockquote style="margin:0 0 12px;padding:10px 14px;border-left:4px solid ${BRAND};background:#fafafa;white-space:pre-wrap">${esc(f.message)}</blockquote>${table}<p style="color:#777;font-size:13px">Reply to this email to answer the customer directly.</p>${button}`),
+    text: `${f.kindLabel}\n\n${f.message}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nReply to this email to answer the customer directly.${f.adminUrl ? `\nFeedback page: ${f.adminUrl}` : ""}`,
+  };
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { FeedbackLink } from './Feedback.jsx';
 
 // "Shopping lists" view of the Company Management page. Lists belong to a delivery site and are shared by
 // everyone who orders for it. Every trade buyer sees their own sites' lists; the head-office admin sees
@@ -56,7 +57,7 @@ export function ShoppingLists({ tabs }) {
   return (
     <s-page heading="Company Management" subheading={data.company}>
       <s-stack direction="block" gap="large">
-        {data.isAdmin && tabs}
+        {data.isAdmin ? tabs : <FeedbackLink page="Shopping lists" />}
         {error && <s-banner tone="critical">{error}</s-banner>}
         {notice && <s-banner tone="success">{notice}</s-banner>}
         <s-section heading="Shopping lists">

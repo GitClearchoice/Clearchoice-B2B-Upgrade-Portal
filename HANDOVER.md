@@ -130,10 +130,16 @@ Upload this file to the new Claude project, then start a chat with:
 - Customer account: **Shopping lists** button on Company Management (`Lists.jsx`, backend `/customer/lists`): pick a site, New list, Edit (quantities, remove, search products by name or code to add), Rename, Delete; the head-office admin sees every open site and can **Copy to sites** (a site with a same-named list gets its products replaced). Buyers who aren't the admin now see their own sites' shopping lists on this page instead of the "only your admin" note.
 - Ordering from a list happens in the store cart (the page links to it), so prices, budgets and PO rules are unchanged.
 
+**Customer feedback — built (29 Nov), to test on the dev store.** Trade customers report problems or suggest improvements; staff track them in the app.
+- Store: red **Feedback** button (bottom left, every page, trade buyers only), from the **Trade portal** app embed (settings: show, button text, bottom left/right). Pop-up: what it's about (Something's not right / Suggestion / Other) and the message; the page they're on is added. `POST /apps/b2b/feedback`.
+- Customer account: **"Found a problem or have a suggestion? Send feedback"** under the buttons on Company Management (`Feedback.jsx`, `POST /customer/feedback`); records which view they were on.
+- Each item is saved (table `Feedback`, migration `20261129010000_feedback`) and emailed to `FEEDBACK_EMAIL` (optional Render env var) or else `STAFF_EMAIL`, Reply-To = the customer, with a button to the app's Feedback page. Max 20 per person per day.
+- App admin → **Feedback** (`app/routes/app.feedback.tsx`): Open / New / In progress / Done / All, newest first; per item: message, who, company, site, page; set status and a staff note.
+
 **Phase 6 — go-live checklist (live store, clearchoiceproducts.com):**
 1. Back up: duplicate the live theme. Note the live Unleashed integration settings (order status Paid, stock sync).
 2. Shopify app: create the live app (or a second app config, `shopify.app.live.toml`) pointing at the same Render service or a second one; scopes incl. `write_app_proxy`; install on the live store; open it once in the live admin (stores the session).
-3. Render: production env vars (live Unleashed API ID/key, live Shopify key/secret, `SHOPIFY_APP_URL`, `STAFF_EMAIL`, `POSTMARK_SERVER_TOKEN`); run the sync cron once; check the home page counts.
+3. Render: production env vars (live Unleashed API ID/key, live Shopify key/secret, `SHOPIFY_APP_URL`, `STAFF_EMAIL`, `POSTMARK_SERVER_TOKEN`, optionally `FEEDBACK_EMAIL`); run the sync cron once; check the home page counts.
 4. Import companies on live (`npm run trade:candidates` → review → `import:companies` dry run → one → all). Add the "Site budgets" menu item and place the "Purchase orders" Profile block.
 5. Theme (live): app embed **Trade portal** on (incl. "+ Add to list" on product cards) (check "Theme price elements" / "Theme cart price elements" selectors for this theme), **Trade price** block on the product template, **Trade order** block on the cart, **Shopping lists** block in an Apps section on the cart; account popup menus (below).
 6. Tests with one friendly customer + an internal test company: prices vs Unleashed; order within budget (PO / no PO / company without POs); over budget → approve with changes / decline; emails (buyer, admin, staff, PO summary); Unleashed orders (customer, site, PO, prices, GST); **retail orders still import via the Unleashed Shopify app and trade orders are never imported twice**; stock/backorder button; mobile.

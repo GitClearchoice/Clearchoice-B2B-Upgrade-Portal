@@ -3,6 +3,7 @@ import { Fragment, render } from 'preact';
 import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
 import { SiteManagers } from './Managers.jsx';
 import { ShoppingLists } from './Lists.jsx';
+import { FeedbackLink } from './Feedback.jsx';
 
 // The app's backend (Render web service). Keep in step with application_url in shopify.app.toml.
 const APP_URL = 'https://clearchoice-b2b.onrender.com';
@@ -59,6 +60,7 @@ function Root() {
         <s-button variant="primary" onClick={() => { setRequestMsg({ tone: '', text: '' }); setRequesting(!requesting); }}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
       </s-stack>
       {requestMsg.text && <s-banner tone={requestMsg.tone}>{requestMsg.text}</s-banner>}
+      <FeedbackLink page={view === 'managers' ? 'Site managers' : view === 'lists' ? 'Shopping lists' : 'Site budgets'} />
       {requesting && (
         <RequestSite
           onDone={(msg) => { setRequesting(false); setRequestMsg({ tone: 'success', text: msg }); setReloadKey(reloadKey + 1); }}
