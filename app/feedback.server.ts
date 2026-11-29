@@ -26,13 +26,11 @@ export function feedbackAdminUrl(shop: string, id?: string) {
 
 const ACCOUNT_VIEWS = ["Site budgets", "Site managers", "Shopping lists"];
 
-export async function createFeedback(shop: string, buyer: BuyerContext, raw: unknown, source: "store" | "account") {
+export async function createFeedback(shop: string, buyer: BuyerContext, raw: unknown, source: "account") {
   const f = cleanFeedback(raw);
-  if (source === "account") {
-    // Customer account page: where they were is the page's view, not a link.
-    const view = String((raw as { page?: unknown } | null)?.page ?? "");
-    f.pageUrl = `Company Management${ACCOUNT_VIEWS.includes(view) ? ` › ${view}` : ""}`;
-  }
+  // Where they were: the Company Management view (not a link).
+  const view = String((raw as { page?: unknown } | null)?.page ?? "");
+  f.pageUrl = `Company Management${ACCOUNT_VIEWS.includes(view) ? ` › ${view}` : ""}`;
   await checkLimits(shop, buyer);
   const row = await prisma.feedback.create({
     data: {
@@ -59,7 +57,7 @@ export async function createFeedback(shop: string, buyer: BuyerContext, raw: unk
       companyName: buyer.companyName,
       siteName: buyer.site.name,
       pageUrl: f.pageUrl,
-      source: source === "store" ? "Store (Feedback button)" : "Customer account (Company Management)",
+      source: "Customer account (Company Management)",
       adminUrl: feedbackAdminUrl(shop, row.id),
     });
     await emailer()

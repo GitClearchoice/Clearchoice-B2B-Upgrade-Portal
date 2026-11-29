@@ -5,7 +5,7 @@ import { authenticate } from "../shopify.server";
 import { FeedbackError, currentFeedbackLimits, listFeedback, updateFeedback } from "../feedback.server";
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackKind, type FeedbackStatus } from "../../src/b2b/feedback.ts";
 
-// Staff page: feedback from trade customers (store Feedback button and Company Management page), newest first.
+// Staff page: feedback from trade customers (Send feedback on the Company Management page), newest first.
 // Each item gets a status (New / In progress / Done) and a staff note. Every item is also emailed to staff.
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -57,7 +57,7 @@ export default function FeedbackPage() {
     <s-page heading="Customer feedback">
       <s-section>
         <s-paragraph>
-          Feedback from trade customers, sent with the Feedback button in the store or from the Company Management page. Each one is also
+          Feedback from trade customers, sent with Send feedback on the Company Management page in their account. Each one is also
           emailed to the staff address; reply to that email to answer the customer.
         </s-paragraph>
         <s-paragraph>

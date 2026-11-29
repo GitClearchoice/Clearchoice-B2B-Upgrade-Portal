@@ -27,21 +27,6 @@
     {%- endif -%}
   </style>
   <script>document.documentElement.classList.add("cc-trade-buyer");</script>
-  {%- if block.settings.show_feedback -%}
-    {%- comment -%} Feedback button (every page): problems and suggestions go to Clearchoice staff. {%- endcomment -%}
-    <div
-      hidden
-      data-cc-feedback
-      data-proxy="/apps/b2b"
-      data-location="{{ customer.current_location.id }}"
-      data-position="{{ block.settings.feedback_position }}"
-      data-label="{{ block.settings.feedback_label | escape }}"
-    ></div>
-  {%- endif -%}
-  {%- if block.settings.show_feedback or block.settings.hide_theme_prices and block.settings.price_selector != blank -%}
-    <script src="{{ 'trade-portal.js' | asset_url }}" defer></script>
-    {{ 'trade-portal.css' | asset_url | stylesheet_tag }}
-  {%- endif -%}
   {%- if block.settings.hide_theme_prices and block.settings.price_selector != blank -%}
     {%- comment -%} Trade prices on product cards (recently viewed, collections, search). {%- endcomment -%}
     <div
@@ -52,6 +37,8 @@
       data-selector="{{ block.settings.price_selector | escape }}"
       data-lists="{{ block.settings.card_lists }}"
     ></div>
+    <script src="{{ 'trade-portal.js' | asset_url }}" defer></script>
+    {{ 'trade-portal.css' | asset_url | stylesheet_tag }}
   {%- endif -%}
 {%- endif -%}
 
@@ -70,9 +57,6 @@
       "default": ".price, .price__current, .price__was, .price__compare, product-price, .product__price, .product-price, [data-product-price]"
     },
     { "type": "checkbox", "id": "card_lists", "label": "Show \"+ Add to list\" on product cards", "info": "Shopping lists, under the trade price on collection, search and recently viewed cards.", "default": true },
-    { "type": "checkbox", "id": "show_feedback", "label": "Show the Feedback button to trade buyers", "info": "On every page. Feedback is emailed to Clearchoice staff and listed in the app under Feedback.", "default": true },
-    { "type": "text", "id": "feedback_label", "label": "Feedback button text", "default": "Feedback" },
-    { "type": "select", "id": "feedback_position", "label": "Feedback button position", "options": [{ "value": "left", "label": "Bottom left" }, { "value": "right", "label": "Bottom right" }], "default": "left" },
     { "type": "checkbox", "id": "hide_cart_prices", "label": "Hide the theme's cart prices and totals for trade buyers", "default": true },
     {
       "type": "text",
