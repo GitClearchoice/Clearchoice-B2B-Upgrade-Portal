@@ -13,11 +13,12 @@ import { podEmail } from "../src/email/templates.ts";
 
 export { PodError };
 
-type UInvoice = { InvoiceNumber?: string; OrderNumber?: string; SalesOrderNumber?: string; DeliveryName?: string | null; Customer?: { CustomerCode?: string; CustomerName?: string | null } | null };
+type UInvoice = { InvoiceNumber?: string; InvoiceStatus?: string | null; OrderNumber?: string; SalesOrderNumber?: string; DeliveryName?: string | null; Customer?: { CustomerCode?: string; CustomerName?: string | null } | null };
 type USo = { OrderNumber?: string; DeliveryName?: string | null; Customer?: { CustomerCode?: string; CustomerName?: string | null } | null };
 
 export interface Docket {
   invoiceNumber: string | null;
+  invoiceStatus: string | null; // Completed, Parked…
   salesOrderNumber: string | null;
   customerCode: string | null;
   customerName: string | null;
@@ -27,15 +28,18 @@ export interface Docket {
 }
 
 /** Finds the delivery in Unleashed (and the portal order, if it was one). */
-export async function lookupDocket(raw: unknown): Promise<Docket> {
-  const d = parseDocketNumber(raw);
+export async function lookupDocket(raw: unknown, as: "invoice" | "order" = "invoice"): Promise<Docket> {
+  const d = parseDocketNumber(raw, as);
   const client = unleashed();
   let invoiceNumber: string | null = null;
   let so: string | null = null;
   let src: UInvoice | USo | undefined;
   if (d.kind === "invoice") {
-    const r = await client.get<{ Items?: UInvoice[] }>("/Invoices/1", { invoiceNumber: d.number });
-    src = (r.Items ?? []).find((i) => (i.InvoiceNumber ?? "").toUpperCase() === d.number);
+    // Completed and parked invoices: Unleashed may list only completed ones unless asked for parked.
+    const find = async (extra: Record<string, string>) =>
+      ((await client.get<{ Items?: UInvoice[] }>("/Invoices/1", { invoiceNumber: d.number, ...extra })).Items ?? [])
+        .find((i) => (i.InvoiceNumber ?? "").toUpperCase() === d.number);
+    src = (await find({})) ?? (await find({ invoiceStatus: "Parked" }));
     if (!src) throw new PodError(`Invoice ${d.number} wasn't found in Unleashed. Check the number on the docket.`);
     invoiceNumber = d.number;
     so = (src as UInvoice).OrderNumber ?? (src as UInvoice).SalesOrderNumber ?? null;
@@ -51,6 +55,7 @@ export async function lookupDocket(raw: unknown): Promise<Docket> {
   });
   return {
     invoiceNumber,
+    invoiceStatus: d.kind === "invoice" ? (src as UInvoice).InvoiceStatus ?? null : null,
     salesOrderNumber: so,
     customerCode: src.Customer?.CustomerCode ?? null,
     customerName: src.Customer?.CustomerName ?? order?.companyName ?? null,
@@ -102,11 +107,11 @@ export function podPdfUrl(podId: string, days: number): string | null {
   return `${appUrl.replace(/\/$/, "")}/pod/file/${podId}?exp=${exp}&sig=${podLinkSig(secret, podId, exp)}`;
 }
 
-export async function createPod(input: { docket: unknown; driverName: unknown; note: unknown; photos: Uint8Array[] }) {
+export async function createPod(input: { docket: unknown; kind?: unknown; driverName: unknown; note: unknown; photos: Uint8Array[] }) {
   const driverName = String(input.driverName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!driverName) throw new PodError("Enter your name");
   const photos = checkPhotos(input.photos);
-  const d = await lookupDocket(input.docket);
+  const d = await lookupDocket(input.docket, input.kind === "order" ? "order" : "invoice");
   const shop = d.tradeOrder?.shop ?? (await defaultShop());
 
   const pod = await prisma.pod.create({

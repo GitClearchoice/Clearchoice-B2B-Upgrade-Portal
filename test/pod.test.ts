@@ -8,6 +8,9 @@ test("docket numbers: invoice or sales order, tidied to Unleashed's format", () 
   assert.deepEqual(parseDocketNumber("12345"), { kind: "invoice", number: "SI-00012345" });
   assert.deepEqual(parseDocketNumber("so-778"), { kind: "order", number: "SO-00000778" });
   assert.deepEqual(parseDocketNumber("INV-55"), { kind: "invoice", number: "INV-00000055" });
+  assert.deepEqual(parseDocketNumber("778", "order"), { kind: "order", number: "SO-00000778" });
+  assert.deepEqual(parseDocketNumber("SI-12", "order"), { kind: "invoice", number: "SI-00000012" }, "typed prefix wins");
+  assert.throws(() => parseDocketNumber("x", "order"), /sales order number/);
   assert.throws(() => parseDocketNumber("hello"), PodError);
   assert.throws(() => parseDocketNumber(""), PodError);
 });

@@ -57,7 +57,7 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The photo couldn't be read"))), "image/jpeg", 0.75));
 }
 
-type Found = { invoiceNumber: string | null; salesOrderNumber: string | null; customerName: string | null; deliveryName: string | null; portal: boolean; previous: number };
+type Found = { invoiceNumber: string | null; invoiceStatus: string | null; salesOrderNumber: string | null; customerName: string | null; deliveryName: string | null; portal: boolean; previous: number };
 type Photo = { blob: Blob; url: string };
 
 export default function PodPage() {
@@ -92,6 +92,7 @@ export default function PodPage() {
 function Driver() {
   const [name, setName] = useState("");
   const [docket, setDocket] = useState("");
+  const [kind, setKind] = useState<"invoice" | "order">("invoice");
   const [found, setFound] = useState<Found | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [note, setNote] = useState("");
@@ -102,7 +103,10 @@ function Driver() {
   const gallery = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try { setName(localStorage.getItem("cc-pod-driver") ?? ""); } catch { /* private mode */ }
+    try {
+      setName(localStorage.getItem("cc-pod-driver") ?? "");
+      if (localStorage.getItem("cc-pod-kind") === "order") setKind("order");
+    } catch { /* private mode */ }
   }, []);
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -118,11 +122,11 @@ function Driver() {
     e?.preventDefault();
     setError("");
     if (!name.trim()) { setError("Enter your name first."); return; }
-    if (!docket.trim()) { setError("Enter the invoice number from the docket."); return; }
-    try { localStorage.setItem("cc-pod-driver", name.trim()); } catch { /* ignore */ }
+    if (!docket.trim()) { setError(`Enter the ${kind === "order" ? "sales order" : "invoice"} number from the docket.`); return; }
+    try { localStorage.setItem("cc-pod-driver", name.trim()); localStorage.setItem("cc-pod-kind", kind); } catch { /* ignore */ }
     setBusy("Checking…");
     try {
-      setFound(await call(`/pod/lookup?n=${encodeURIComponent(docket)}`));
+      setFound(await call(`/pod/lookup?n=${encodeURIComponent(docket)}&kind=${kind}`));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -160,6 +164,7 @@ function Driver() {
     setBusy("Sending…");
     const form = new FormData();
     form.set("docket", found.invoiceNumber ?? found.salesOrderNumber ?? docket);
+    form.set("kind", found.invoiceNumber ? "invoice" : "order");
     form.set("driverName", name);
     form.set("note", note);
     photos.forEach((p, i) => form.append("photo", p.blob, `photo-${i + 1}.jpg`));
@@ -199,10 +204,19 @@ function Driver() {
               Your name
               <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} style={input} />
             </label>
+            <div style={label} role="radiogroup" aria-label="Number on the docket">
+              Number on the docket
+              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                {([["invoice", "Invoice (SI-)"], ["order", "Sales order (SO-)"]] as const).map(([k, text]) => (
+                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+                    style={{ ...btn(kind === k), flex: 1, minHeight: 44, padding: "10px 12px", fontSize: 16 }}>{text}</button>
+                ))}
+              </div>
+            </div>
             <label style={label}>
-              Invoice number (on the docket)
-              <input value={docket} onChange={(e) => setDocket(e.target.value)} placeholder="SI-00012345" autoCapitalize="characters" autoCorrect="off" spellCheck={false} style={input} />
-              <span style={{ display: "block", fontWeight: 400, fontSize: 14, color: "#666", marginTop: 4 }}>Just the digits is fine. A sales order number (SO-…) also works.</span>
+              {kind === "order" ? "Sales order number" : "Invoice number"}
+              <input value={docket} onChange={(e) => setDocket(e.target.value)} placeholder={kind === "order" ? "SO-00001234" : "SI-00012345"} autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="text" style={input} />
+              <span style={{ display: "block", fontWeight: 400, fontSize: 14, color: "#666", marginTop: 4 }}>{kind === "order" ? "Just the digits is fine." : "Just the digits is fine. Parked invoices can be used too."}</span>
             </label>
             {error && <p style={{ color: RED, fontWeight: 700 }}>{error}</p>}
             <p><button type="submit" disabled={!!busy} style={btn(true, !!busy)}>{busy || "Find delivery"}</button></p>
@@ -210,7 +224,9 @@ function Driver() {
         ) : (
           <>
             <div style={{ background: "#f7f7f7", borderRadius: 10, padding: "12px 14px", margin: "10px 0", fontSize: 16 }}>
-              <div style={{ fontSize: 14, color: "#666" }}>{[found.invoiceNumber, found.salesOrderNumber].filter(Boolean).join(" · ")}</div>
+              <div style={{ fontSize: 14, color: "#666" }}>
+                {[found.invoiceNumber && `Invoice ${found.invoiceNumber}${found.invoiceStatus && found.invoiceStatus !== "Completed" ? ` (${found.invoiceStatus.toLowerCase()})` : ""}`, found.salesOrderNumber && `Order ${found.salesOrderNumber}`].filter(Boolean).join(" · ")}
+              </div>
               <div style={{ fontSize: 20, fontWeight: 700, margin: "4px 0" }}>{found.deliveryName ?? "—"}</div>
               <div>{found.customerName}</div>
               {found.previous > 0 && <div style={{ color: RED, fontWeight: 700, marginTop: 6 }}>A proof of delivery was already sent for this delivery. Sending again adds another.</div>}

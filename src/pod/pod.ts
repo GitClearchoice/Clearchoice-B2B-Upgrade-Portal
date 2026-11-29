@@ -11,11 +11,12 @@ export class PodError extends Error {}
  * The number the driver typed, from the delivery docket: an invoice number ("si-1234", "SI-00001234",
  * just "1234") or a sales order number ("SO-1234"). Unleashed pads them to 8 digits.
  */
-export function parseDocketNumber(raw: unknown): { kind: "invoice" | "order"; number: string } {
+export function parseDocketNumber(raw: unknown, as: "invoice" | "order" = "invoice"): { kind: "invoice" | "order"; number: string } {
   const s = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
   const m = /^(?:([A-Z]{1,4})-?)?(\d{1,10})$/.exec(s);
-  if (!m) throw new PodError("Enter the invoice number from the delivery docket, e.g. SI-00012345");
-  const prefix = m[1] ?? "SI";
+  if (!m) throw new PodError(as === "order" ? "Enter the sales order number from the delivery docket, e.g. SO-00001234" : "Enter the invoice number from the delivery docket, e.g. SI-00012345");
+  // Just digits: the kind the driver chose. A typed prefix (SI-, SO-) wins.
+  const prefix = m[1] ?? (as === "order" ? "SO" : "SI");
   return { kind: prefix === "SO" ? "order" : "invoice", number: `${prefix}-${m[2]!.padStart(8, "0")}` };
 }
 

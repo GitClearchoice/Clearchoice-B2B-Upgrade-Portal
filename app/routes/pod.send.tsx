@@ -18,7 +18,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const files = form.getAll("photo").filter((f): f is File => typeof f !== "string").slice(0, MAX_PHOTOS + 1);
   try {
     const photos = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
-    const r = await createPod({ docket: form.get("docket"), driverName: form.get("driverName"), note: form.get("note"), photos });
+    const r = await createPod({ docket: form.get("docket"), kind: form.get("kind"), driverName: form.get("driverName"), note: form.get("note"), photos });
     return jsonReply({ ok: true, ...r });
   } catch (e) {
     if (e instanceof PodError) return jsonReply({ error: e.message }, 400);
