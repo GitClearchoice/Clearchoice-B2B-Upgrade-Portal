@@ -6,6 +6,7 @@ The live store gets its **own copy** of everything, so the dev store (clearchoic
 |---|---|---|
 | Shopify store | clearchoice-upgrade.myshopify.com | clearchoiceproducts.com |
 | Shopify app config | `shopify.app.toml` | `shopify.app.live.toml` |
+| App name / Client ID | Clearchoice B2B Portal (Dev) / `4b83…` | Clearchoice B2B Portal / `fe997c96…` |
 | Render blueprint | `render.yaml` | `render.live.yaml` |
 | Render web service | clearchoice-b2b | clearchoice-b2b-live |
 | App address | https://clearchoice-b2b.onrender.com | https://clearchoice-b2b-live.onrender.com |
