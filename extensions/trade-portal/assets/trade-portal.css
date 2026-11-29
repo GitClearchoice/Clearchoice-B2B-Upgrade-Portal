@@ -17,7 +17,7 @@
 .cc-card-price small { font-weight: 400; opacity: .75; }
 .cc-site-picker { position: relative; max-width: 32rem; margin: .5rem 0 1rem; }
 .cc-site-picker__label { font-size: .85em; opacity: .75; margin-bottom: .25rem; }
-.cc-site-picker__current { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: .6rem .75rem; font: inherit; text-align: left; background: #fff; color: inherit; border: 1px solid rgba(0,0,0,.25); border-radius: 999px; cursor: pointer; }
+.cc-site-picker__current { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: .6rem 1.25rem; font: inherit; text-align: left; background: #fff; color: inherit; border: 1px solid rgba(0,0,0,.25); border-radius: 1.375rem; cursor: pointer; }
 .cc-site-picker__change { font-size: .85em; text-decoration: underline; white-space: nowrap; }
 .cc-site-picker__panel { position: absolute; z-index: 20; left: 0; right: 0; margin-top: .25rem; padding: .5rem; background: #fff; border: 1px solid rgba(0,0,0,.2); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
 .cc-site-picker__search { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; margin-bottom: .5rem; }
@@ -68,7 +68,6 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
   .cc-trade-order table.cc-lines-table tfoot td:empty { display: none !important; }
   .cc-trade-order__label-one-line { white-space: normal; }
   .cc-trade-order .cc-trade-order__submit { width: 100%; }
-  .cc-site-picker__current { align-items: flex-start; }
   .cc-budget__rows { font-size: .95em; }
 }
 .cc-trade-order__form label.cc-trade-order__no-po { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
@@ -154,3 +153,5 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-lists-block .cc-lists { max-width: none; margin: 0; }
 .cc-lists-block__site[hidden] { display: none; }
 .cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: none; margin: 0 0 1rem; }
+.cc-site-picker__current strong { min-width: 0; overflow-wrap: anywhere; }
+.cc-site-picker__change { flex-shrink: 0; }
