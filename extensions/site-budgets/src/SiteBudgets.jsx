@@ -2,6 +2,7 @@ import '@shopify/ui-extensions/preact';
 import { Fragment, render } from 'preact';
 import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
 import { SiteManagers } from './Managers.jsx';
+import { ShoppingLists } from './Lists.jsx';
 
 // The app's backend (Render web service). Keep in step with application_url in shopify.app.toml.
 const APP_URL = 'https://clearchoice-b2b.onrender.com';
@@ -35,7 +36,7 @@ function currentUrl() {
     return '';
   }
 }
-const viewFor = (url) => (/managers/i.test(url) ? 'managers' : 'budgets');
+const viewFor = (url) => (/managers/i.test(url) ? 'managers' : /lists/i.test(url) ? 'lists' : 'budgets');
 
 function Root() {
   const [view, setView] = useState(() => viewFor(currentUrl()));
@@ -54,6 +55,7 @@ function Root() {
         {/* All three in the same (primary) colour; the page heading shows which view is open. */}
         <s-button variant="primary" onClick={() => setView('budgets')}>Site budgets</s-button>
         <s-button variant="primary" onClick={() => setView('managers')}>Site managers</s-button>
+        <s-button variant="primary" onClick={() => setView('lists')}>Shopping lists</s-button>
         <s-button variant="primary" onClick={() => { setRequestMsg({ tone: '', text: '' }); setRequesting(!requesting); }}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
       </s-stack>
       {requestMsg.text && <s-banner tone={requestMsg.tone}>{requestMsg.text}</s-banner>}
@@ -65,6 +67,7 @@ function Root() {
       )}
     </s-stack>
   );
+  if (view === 'lists') return <ShoppingLists tabs={tabs} />;
   return view === 'managers' ? <SiteManagers tabs={tabs} /> : <SiteBudgets key={reloadKey} tabs={tabs} />;
 }
 
@@ -122,13 +125,8 @@ function SiteBudgets({ tabs }) {
   if (!data.trade) {
     return <s-page heading="Company Management"><s-text>This page is for trade customers.</s-text></s-page>;
   }
-  if (!data.isAdmin) {
-    return (
-      <s-page heading="Company Management" subheading={data.company}>
-        <s-banner>Only your head-office admin can see and change site budgets.</s-banner>
-      </s-page>
-    );
-  }
+  // Other buyers: only the shopping lists of their own sites (budgets and managers are for the admin).
+  if (!data.isAdmin) return <ShoppingLists tabs={null} />;
 
   return (
     <s-page heading="Company Management" subheading={data.company}>

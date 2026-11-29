@@ -39,6 +39,7 @@ async function listsLoader(request: Request) {
     trade: true,
     isAdmin: c.isAdmin,
     company: c.buyer.companyName,
+    storeUrl: `https://${c.shop}`, // the myshopify domain redirects to the store's own domain
     sites: sites.map((s) => ({ ...s, lists: counts[s.id] ?? 0 })),
     site: site.id,
     lists,
