@@ -810,6 +810,7 @@
     var expanded = false;
     try { expanded = localStorage.getItem(OPEN_KEY) === "1"; } catch (x) {}
     if (window.location.hash === "#cc-lists") expanded = true;
+    var startOpen = el.dataset.startOpen === "true"; // standalone block: open when the cart is empty
     var state = { lists: [], site: "", open: null, msg: "", tone: "", search: "", shown: LIST_PAGE };
     var root = (window.Shopify && Shopify.routes && Shopify.routes.root) || "/";
 
@@ -886,9 +887,10 @@
           "<p class='cc-lists__intro'>Saved for <strong>" + esc(state.site) + "</strong> and shared with everyone who orders for this site.</p>" +
           (n > 5 ? "<input type='search' class='cc-lists__search' placeholder='Search lists or products' aria-label='Search shopping lists' value='" + esc(state.search) + "' data-search>" : "") +
           "<div data-cc-list-items>" + listsHtml() + "</div>" +
+          (cartEmpty ? "" :
           "<div class='cc-lists__new'><label for='cc-new-list'>Save this cart as a new list</label>" +
           "<div class='cc-lists__new-row'><input id='cc-new-list' type='text' maxlength='80' placeholder='List name, e.g. Weekly order' data-new-name>" +
-          "<button type='button' class='cc-btn' data-save-cart>Save list</button></div></div></div>";
+          "<button type='button' class='cc-btn' data-save-cart>Save list</button></div></div>") + "</div>";
       }
       el.classList.toggle("is-expanded", expanded);
       el.innerHTML = html;
@@ -998,7 +1000,14 @@
       var m = sessionStorage.getItem("cc-lists-msg");
       if (m) { say(m); sessionStorage.removeItem("cc-lists-msg"); }
     } catch (x) {}
-    load().then(function () {
+    var cartEmpty = false;
+    var ready = fetch(root + "cart.js", { headers: { Accept: "application/json" }, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (c) {
+        cartEmpty = !c.item_count;
+        if (cartEmpty && startOpen) expanded = true;
+      }, function () {});
+    ready.then(load).then(function () {
       if (window.location.hash === "#cc-lists" && el.scrollIntoView) el.scrollIntoView({ block: "start" });
     });
   }
@@ -1058,6 +1067,10 @@
     each("[data-cc-card-prices]", initCardPrices);
     each("[data-cc-trade-price]", initProductPrice);
     each("[data-cc-trade-order]", initTradeOrder);
+    // A separate Shopping lists block replaces the Trade order block's own panel (show lists once).
+    if (document.querySelector("[data-cc-lists-standalone]")) {
+      document.querySelectorAll("[data-cc-trade-order] [data-cc-lists]").forEach(function (n) { n.remove(); });
+    }
     each("[data-cc-lists]", initCartLists);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

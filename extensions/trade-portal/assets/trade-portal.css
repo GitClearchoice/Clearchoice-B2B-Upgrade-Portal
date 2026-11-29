@@ -148,3 +148,6 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
   .cc-list-modal { align-items: flex-end; padding: 0; }
   .cc-list-modal__box { max-width: none; border-radius: 12px 12px 0 0; }
 }
+/* Shopping lists as its own block (Apps section on the cart page). */
+.cc-lists-block { margin: 1.5rem auto; }
+.cc-lists-block .cc-lists { margin: 0 auto; }

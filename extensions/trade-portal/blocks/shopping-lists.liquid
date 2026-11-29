@@ -1,0 +1,33 @@
+{%- comment -%}
+  Shopping lists for the buyer's current delivery site, as a block of its own. Themes often hide the
+  cart's own sections (and the Trade order block in them) when the cart is empty; put this block in an
+  Apps section on the cart page so buyers can still fill an empty cart from a list. When this block is
+  on the page, the Trade order block's own lists panel is left out (so lists show once).
+{%- endcomment -%}
+{%- if customer and customer.b2b? -%}
+  <div class="cc-lists-block page-width">
+    <div
+      class="cc-lists"
+      id="cc-lists"
+      data-cc-lists
+      data-cc-lists-standalone
+      data-proxy="/apps/b2b"
+      data-location="{{ customer.current_location.id }}"
+      data-start-open="{{ block.settings.start_open }}"
+      hidden
+      {{ block.shopify_attributes }}
+    ></div>
+  </div>
+  <script src="{{ 'trade-portal.js' | asset_url }}" defer></script>
+  {{ 'trade-portal.css' | asset_url | stylesheet_tag }}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Shopping lists",
+  "target": "section",
+  "settings": [
+    { "type": "checkbox", "id": "start_open", "label": "Show the lists open when the cart is empty", "default": true }
+  ]
+}
+{% endschema %}
