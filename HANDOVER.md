@@ -143,14 +143,14 @@ Upload this file to the new Claude project, then start a chat with:
 - Check **twice a day** (decided 29 Nov, to keep Unleashed API use low; `ORDER_STATUS_EVERY_HOURS`, default 12, 1–168) in the web process (`app/order-status.server.ts`, `startOrderStatusLoop`: looks every 30 minutes, runs when the last check in the database is older than that, so deploys don't add checks; `ORDER_STATUS_DISABLED=1` turns it off): sent orders from the last 120 days not yet Completed/Deleted, oldest check first, up to 300 per run, `GET /SalesOrders/{guid}`. New TradeOrder columns `unleashedStatus`, `unleashedStatusAt`, `statusCheckedAt`, `statusNotified` (migration `20261129030000_order_status`).
 - Emails to the buyer who placed it: **Order dispatched** / **Order cancelled** (with the products), once each; not for orders over 3 days old seen for the first time (so going live doesn't email about old orders).
 
-**Proof of delivery (POD) — built (29 Nov), to test on the dev store.** Drivers send up to 3 photos per delivery; the site's people get them by email and on My orders.
+**Proof of delivery (POD) — working on the dev store (confirmed 29 Nov).** Drivers send up to 3 photos per delivery; the site's people get them by email and on My orders.
 - Drivers' page: `https://clearchoice-b2b.onrender.com/pod` (save to the phone's home screen). Sign in with the shared PIN `POD_DRIVER_PIN` (Render env var; cookie for 30 days, changing the PIN signs every phone out; 8 wrong PINs from one address → 15-minute wait). Per delivery: name (remembered), invoice number from the docket (`SI-00012345`, just digits, or a sales order `SO-…`) → **Find delivery** shows the site and customer to check → **Take photo** / **Choose from phone** (up to 3, shrunk on the phone to ~1600px JPEG) → optional note → **Send proof of delivery**. Warns if a POD was already sent for that delivery.
 - Lookup (`app/pod.server.ts`): Unleashed `GET /Invoices/1?invoiceNumber=` (or `/SalesOrders/1?orderNumber=`), then the portal order by sales order number. Rules in `src/pod/pod.ts`.
 - Saved in Postgres (tables `Pod`, `PodPhoto`, migration `20261129040000_pod`); PDF made on demand (`app/pod-pdf.server.ts`: details + each photo).
 - Email ("Delivered: <site> (<invoice>)"), PDF + photos attached (link only if over Postmark's 10 MB), plus a download link valid a year: portal orders → everyone who can order for that site + the head-office admin; other orders → the Unleashed customer's email; nobody found → `STAFF_EMAIL` (so a POD is never lost).
 - My orders / Orders on Company Management: "Proof of delivery (3 photos, date)" link on the order (signed, 1 day, refreshed each visit). Staff: app admin → **Proof of delivery** (search, who was emailed, PDF).
 - Download links: `/pod/file/<id>?exp=&sig=` (signed with the app secret).
-- To check on the sandbox: the Unleashed invoice filter name (`invoiceNumber`) and that invoices carry `OrderNumber` (the sales order); tested only against a fake Unleashed.
+- Confirmed on the dev store with the Unleashed sandbox (invoice lookup, emails, PDF, My orders link).
 
 **Phase 6 — go-live checklist (live store, clearchoiceproducts.com):**
 1. Back up: duplicate the live theme. Note the live Unleashed integration settings (order status Paid, stock sync).
