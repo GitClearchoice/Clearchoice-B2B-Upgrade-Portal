@@ -9,7 +9,7 @@ import { UnleashedClient, UnleashedError } from "../src/unleashed/client.ts";
 import { needsPo, poRequiredSummaryEmail, type PoRequiredRow } from "../src/email/templates.ts";
 import { sydneyDate } from "../src/pricing/engine.ts";
 
-function unleashed() {
+export function unleashed() {
   const apiId = process.env.UNLEASHED_API_ID;
   const apiKey = process.env.UNLEASHED_API_KEY;
   if (!apiId || !apiKey) throw new Error("UNLEASHED_API_ID / UNLEASHED_API_KEY are not set");

@@ -1,0 +1,72 @@
+import type { LoaderFunctionArgs } from "react-router";
+import prisma from "../db.server";
+import { customerContext, handleCustomer, json } from "../customer-auth.server";
+import { openSites } from "../customer-budgets.server";
+import { orderStatusView } from "../../src/orders/orderStatus.ts";
+import { parseDateRange } from "../../src/orders/budget.ts";
+
+// "My orders" on the Company Management page. Trade orders stay Shopify draft orders, so they never show
+// in the customer account's own Orders page: this lists them instead, with their progress.
+// Site managers see every order for the sites they can order for; the head-office admin sees all open sites.
+// GET ?site=<location id>&from=YYYY-MM-DD&to=YYYY-MM-DD&page=<n>
+const PAGE = 25;
+
+export const loader = ({ request }: LoaderFunctionArgs) =>
+  handleCustomer(request, "orders", async () => {
+    const c = await customerContext(request);
+    if (!c.buyer) return c.cors(json({ trade: false }));
+    const b = c.buyer;
+    const sites = c.isAdmin
+      ? (await openSites(c.shop, c.shopify, b.companyId)).map((s) => ({ id: s.locationId, name: s.name }))
+      : b.sites.map((s) => ({ id: s.id, name: s.name }));
+    const url = new URL(request.url);
+    const site = sites.find((s) => s.id === url.searchParams.get("site"))?.id ?? null;
+    let range;
+    try {
+      range = parseDateRange(url.searchParams.get("from"), url.searchParams.get("to"));
+    } catch (e) {
+      return c.cors(json({ error: (e as Error).message }, 400));
+    }
+    const page = Math.max(0, Math.min(200, Number(url.searchParams.get("page")) || 0));
+    const where = {
+      shop: c.shop,
+      companyId: b.companyId,
+      locationId: site ? site : { in: sites.map((s) => s.id) },
+      ...(range ? { createdAt: { gte: range.start, lt: range.end } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      prisma.tradeOrder.findMany({ where, orderBy: { createdAt: "desc" }, skip: page * PAGE, take: PAGE }),
+      prisma.tradeOrder.count({ where }),
+    ]);
+    type Line = { sku: string; title?: string; quantity: number; unitExGst: number; lineExGst: number };
+    return c.cors(json({
+      trade: true,
+      isAdmin: c.isAdmin,
+      company: b.companyName,
+      sites,
+      site,
+      range: range ? { from: range.from, to: range.to } : null,
+      page,
+      pageSize: PAGE,
+      total,
+      orders: rows.map((o) => {
+        const st = orderStatusView(o.status, o.unleashedStatus);
+        return {
+          id: o.id,
+          placed: o.createdAt.toISOString(),
+          site: o.siteName,
+          so: o.unleashedOrderNumber,
+          reference: o.draftOrderName,
+          po: o.poNumber,
+          buyer: o.buyerName,
+          note: o.note,
+          goodsExGst: Number(o.goodsExGst.toString()),
+          status: st.label,
+          tone: st.tone,
+          statusAt: (o.unleashedStatusAt ?? o.decidedAt ?? o.createdAt).toISOString(),
+          decision: o.status === "rejected" ? { by: o.approverName, note: o.decisionNote } : null,
+          lines: (o.lines as unknown as Line[]).map((l) => ({ sku: l.sku, title: l.title ?? l.sku, quantity: l.quantity, unitExGst: l.unitExGst, lineExGst: l.lineExGst })),
+        };
+      }),
+    }));
+  });

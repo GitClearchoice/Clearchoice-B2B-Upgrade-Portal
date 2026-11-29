@@ -6,6 +6,7 @@ import prisma from "./db.server";
 import { COMMITTED } from "./budget.server";
 import { shopifySites } from "./sites.server";
 import { approvalToken } from "../src/orders/approvalToken.ts";
+import { orderStatusView } from "../src/orders/orderStatus.ts";
 import {
   addMonths,
   dayLabel,
@@ -22,14 +23,6 @@ import {
 import type { ShopifyGraphql } from "../src/orders/placeOrder.ts";
 import { readBudgetCsv, writeBudgetCsv } from "../src/b2b/budgetCsv.ts";
 import { setSiteCode, siteCodes } from "./site-codes.server";
-
-const STATUS_LABEL: Record<string, string> = {
-  sent: "Sent to Clearchoice",
-  pending: "Sending",
-  failed: "Sending (retrying)",
-  "awaiting-approval": "Waiting for approval",
-  rejected: "Declined",
-};
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -81,7 +74,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
   const to = sydneyMonthRange(all[all.length - 1]!).end;
   const orders = await prisma.tradeOrder.findMany({
     where: { shop, companyId, createdAt: { gte: from, lt: to } },
-    select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, buyerName: true, approverName: true, decidedAt: true },
+    select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, unleashedStatus: true, buyerName: true, approverName: true, decidedAt: true },
     orderBy: { createdAt: "desc" },
   });
   const spend = new Map<string, { committed: number; awaiting: number }>(); // `${loc}|${month}`
@@ -180,7 +173,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
     orders: (range
       ? await prisma.tradeOrder.findMany({
           where: { shop, companyId, createdAt: { gte: range.start, lt: range.end }, ...(orderSites.length ? { locationId: { in: orderSites } } : siteFilter ? { locationId: siteFilter } : {}) },
-          select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, buyerName: true },
+          select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, unleashedStatus: true, buyerName: true },
           orderBy: { createdAt: "desc" },
           take: 200,
         })
@@ -195,7 +188,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
         po: o.poNumber,
         buyer: o.buyerName,
         goodsExGst: Number(o.goodsExGst.toString()),
-        status: STATUS_LABEL[o.status] ?? o.status,
+        status: orderStatusView(o.status, o.unleashedStatus).label,
       })),
     orderSites,
     exportUrl: appUrl && secret
@@ -341,7 +334,7 @@ export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId
       o.draftOrderName ?? "",
       o.poNumber,
       o.buyerName,
-      STATUS_LABEL[o.status] ?? o.status,
+      orderStatusView(o.status, o.unleashedStatus).label,
       o.decidedAt ? o.approverName ?? "" : "",
     ];
     for (const l of o.lines as Line[]) {

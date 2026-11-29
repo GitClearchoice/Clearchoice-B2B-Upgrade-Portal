@@ -1,0 +1,27 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { normaliseUnleashedStatus, orderStatusView, statusEmailFor } from "../src/orders/orderStatus.ts";
+
+test("buyer-facing status: portal first, then Unleashed", () => {
+  assert.deepEqual(orderStatusView("awaiting-approval", null), { label: "Waiting for approval", tone: "warning" });
+  assert.deepEqual(orderStatusView("rejected", null), { label: "Declined", tone: "critical" });
+  assert.equal(orderStatusView("sent", null).label, "Received by Clearchoice");
+  assert.equal(orderStatusView("sent", "Placed").label, "Being processed");
+  assert.deepEqual(orderStatusView("sent", "Completed"), { label: "Dispatched", tone: "success" });
+  assert.deepEqual(orderStatusView("sent", "Deleted"), { label: "Cancelled", tone: "critical" });
+  assert.equal(orderStatusView("sent", "Something new").label, "Something new");
+  assert.equal(normaliseUnleashedStatus(" COMPLETED "), "Completed");
+  assert.equal(normaliseUnleashedStatus(""), null);
+});
+
+test("emails only for dispatched / cancelled, once, not for old orders first seen", () => {
+  const now = new Date("2026-11-29T00:00:00Z");
+  const placed = new Date("2026-11-20T00:00:00Z");
+  assert.equal(statusEmailFor("Placed", "Completed", null, placed, now), "dispatched");
+  assert.equal(statusEmailFor("Parked", "Deleted", null, placed, now), "cancelled");
+  assert.equal(statusEmailFor("Parked", "Placed", null, placed, now), null);
+  assert.equal(statusEmailFor("Placed", "Completed", "Completed", placed, now), null);
+  assert.equal(statusEmailFor(null, "Completed", null, placed, now), null, "old order seen for the first time");
+  assert.equal(statusEmailFor(null, "Completed", null, new Date("2026-11-28T00:00:00Z"), now), "dispatched", "new order completed before the first check");
+  assert.equal(statusEmailFor("Completed", "Completed", null, placed, now), null);
+});

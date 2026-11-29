@@ -124,6 +124,11 @@ model TradeOrder {
   approverEmail        String?
   decidedAt            DateTime?
   decisionNote         String?
+  /// Unleashed sales order status (Parked, Placed, Backordered, Completed, Deleted), checked about hourly.
+  unleashedStatus      String?
+  unleashedStatusAt    DateTime? // when it last changed
+  statusCheckedAt      DateTime?
+  statusNotified       String? // the status the buyer was last emailed about
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

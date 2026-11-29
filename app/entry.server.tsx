@@ -8,11 +8,14 @@ import { addDocumentResponseHeaders } from "./shopify.server";
 import { startOrderRetryLoop } from "./orders.server";
 import { startSiteSyncLoop } from "./sites.server";
 import { startPoSummaryLoop } from "./po-summary.server";
+import { startOrderStatusLoop } from "./order-status.server";
 
 // Retries trade orders that didn't reach Unleashed (every 5 minutes).
 startOrderRetryLoop();
 startSiteSyncLoop();
 startPoSummaryLoop();
+// Unleashed sales order status for My orders, and dispatched / cancelled emails (hourly).
+startOrderStatusLoop();
 
 export const streamTimeout = 5000;
 

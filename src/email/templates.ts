@@ -309,3 +309,17 @@ export function feedbackEmail(f: FeedbackDetails): Email {
     text: `${f.kindLabel}\n\n${f.message}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nReply to this email to answer the customer directly.${f.adminUrl ? `\nFeedback page: ${f.adminUrl}` : ""}`,
   };
 }
+
+/** To the buyer: their order has been dispatched (Unleashed "Completed") or cancelled (deleted in Unleashed). */
+export function orderStatusEmail(o: OrderSummary, kind: "dispatched" | "cancelled", name: string): Email {
+  const so = o.unleashedOrderNumber ? `${o.unleashedOrderNumber} ` : "";
+  const subject = kind === "dispatched" ? `Order dispatched: ${so}PO ${o.poNumber} for ${o.siteName}` : `Order cancelled: ${so}PO ${o.poNumber} for ${o.siteName}`;
+  const intro = kind === "dispatched"
+    ? `Hi ${name}, good news: your order for ${o.siteName} has been dispatched.`
+    : `Hi ${name}, your order for ${o.siteName} has been cancelled by Clearchoice. If you weren't expecting this, please reply to this email or call us on 02 9557 0111.`;
+  return {
+    subject,
+    html: layout(kind === "dispatched" ? "Order dispatched" : "Order cancelled", `<p>${esc(intro)}</p>${detailsHtml(o)}${linesHtml(o)}`),
+    text: `${intro}\n\n${detailsText(o)}\n\n${linesText(o)}`,
+  };
+}

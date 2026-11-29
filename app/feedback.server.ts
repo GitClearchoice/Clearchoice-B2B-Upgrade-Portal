@@ -24,7 +24,7 @@ export function feedbackAdminUrl(shop: string, id?: string) {
   return `https://admin.shopify.com/store/${shop.replace(/\.myshopify\.com$/, "")}/apps/${key}/app/feedback${id ? `?id=${id}` : ""}`;
 }
 
-const ACCOUNT_VIEWS = ["Site budgets", "Site managers", "Shopping lists"];
+const ACCOUNT_VIEWS = ["Site budgets", "Site managers", "Shopping lists", "Orders", "My orders"];
 
 export async function createFeedback(shop: string, buyer: BuyerContext, raw: unknown, source: "account") {
   const f = cleanFeedback(raw);

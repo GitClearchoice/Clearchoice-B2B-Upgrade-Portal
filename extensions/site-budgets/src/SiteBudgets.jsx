@@ -4,6 +4,7 @@ import { useEffect, useErrorBoundary, useState } from 'preact/hooks';
 import { SiteManagers } from './Managers.jsx';
 import { ShoppingLists } from './Lists.jsx';
 import { FeedbackLink } from './Feedback.jsx';
+import { MyOrders } from './Orders.jsx';
 
 // The app's backend (Render web service). Keep in step with application_url in shopify.app.toml.
 const APP_URL = 'https://clearchoice-b2b.onrender.com';
@@ -37,7 +38,7 @@ function currentUrl() {
     return '';
   }
 }
-const viewFor = (url) => (/managers/i.test(url) ? 'managers' : /lists/i.test(url) ? 'lists' : 'budgets');
+const viewFor = (url) => (/managers/i.test(url) ? 'managers' : /lists/i.test(url) ? 'lists' : /orders/i.test(url) ? 'orders' : 'budgets');
 
 function Root() {
   const [view, setView] = useState(() => viewFor(currentUrl()));
@@ -56,11 +57,12 @@ function Root() {
         {/* All three in the same (primary) colour; the page heading shows which view is open. */}
         <s-button variant="primary" onClick={() => setView('budgets')}>Site budgets</s-button>
         <s-button variant="primary" onClick={() => setView('managers')}>Site managers</s-button>
+        <s-button variant="primary" onClick={() => setView('orders')}>Orders</s-button>
         <s-button variant="primary" onClick={() => setView('lists')}>Shopping lists</s-button>
         <s-button variant="primary" onClick={() => { setRequestMsg({ tone: '', text: '' }); setRequesting(!requesting); }}>{requesting ? 'Cancel request' : 'Request a new site'}</s-button>
       </s-stack>
       {requestMsg.text && <s-banner tone={requestMsg.tone}>{requestMsg.text}</s-banner>}
-      <FeedbackLink page={view === 'managers' ? 'Site managers' : view === 'lists' ? 'Shopping lists' : 'Site budgets'} />
+      <FeedbackLink page={view === 'managers' ? 'Site managers' : view === 'lists' ? 'Shopping lists' : view === 'orders' ? 'Orders' : 'Site budgets'} />
       {requesting && (
         <RequestSite
           onDone={(msg) => { setRequesting(false); setRequestMsg({ tone: 'success', text: msg }); setReloadKey(reloadKey + 1); }}
@@ -70,7 +72,22 @@ function Root() {
     </s-stack>
   );
   if (view === 'lists') return <ShoppingLists tabs={tabs} />;
+  if (view === 'orders') return <MyOrders tabs={tabs} heading="Orders" />;
   return view === 'managers' ? <SiteManagers tabs={tabs} /> : <SiteBudgets key={reloadKey} tabs={tabs} />;
+}
+
+function BuyerHome() {
+  const [view, setView] = useState(() => (/lists/i.test(currentUrl()) ? 'lists' : 'orders'));
+  const tabs = (
+    <s-stack direction="block" gap="base">
+      <s-stack direction="inline" gap="base">
+        <s-button variant="primary" onClick={() => setView('orders')}>My orders</s-button>
+        <s-button variant="primary" onClick={() => setView('lists')}>Shopping lists</s-button>
+      </s-stack>
+      <FeedbackLink page={view === 'lists' ? 'Shopping lists' : 'My orders'} />
+    </s-stack>
+  );
+  return view === 'lists' ? <ShoppingLists tabs={tabs} /> : <MyOrders tabs={tabs} />;
 }
 
 // "PO 4500123", but not "PO PO REQUIRED - …" / "PO NO PO REQUIRED - …".
@@ -117,9 +134,9 @@ function SiteBudgets({ tabs }) {
   }
 
   if (!data) {
+    // No admin buttons until we know this person is the head-office admin.
     return (
       <s-page heading="Company Management">
-        {tabs}
         {error ? <s-banner tone="critical">{error}</s-banner> : <s-text color="subdued">Loading…</s-text>}
       </s-page>
     );
@@ -127,8 +144,8 @@ function SiteBudgets({ tabs }) {
   if (!data.trade) {
     return <s-page heading="Company Management"><s-text>This page is for trade customers.</s-text></s-page>;
   }
-  // Other buyers: only the shopping lists of their own sites (budgets and managers are for the admin).
-  if (!data.isAdmin) return <ShoppingLists tabs={null} />;
+  // Other buyers (site managers): their sites' orders and shopping lists (budgets and managers are for the admin).
+  if (!data.isAdmin) return <BuyerHome />;
 
   return (
     <s-page heading="Company Management" subheading={data.company}>
