@@ -21,7 +21,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       ? await exportBudgetsCsv(shop, await shopify(), company, q.get("quarter"))
       : kind === "year"
         ? await exportYearCsv(shop, await shopify(), company, q.get("fy"), q.get("site"))
-        : await exportCsv(shop, await shopify(), company, q.get("fy")!, q.get("site"), (q.get("sites") ?? "").split(",").filter(Boolean));
+        : await exportCsv(shop, await shopify(), company, q.get("fy")!, q.get("site"), (q.get("sites") ?? "").split(",").filter(Boolean), { from: q.get("from"), to: q.get("to") });
   return new Response(csv, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" },
   });

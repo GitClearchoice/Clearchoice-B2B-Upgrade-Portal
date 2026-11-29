@@ -91,7 +91,7 @@ async function api(method, path, body) {
 }
 
 function SiteBudgets({ tabs }) {
-  const [params, setParams] = useState({ quarter: '', fy: '', site: '', orderSites: '' });
+  const [params, setParams] = useState({ quarter: '', fy: '', site: '', orderSites: '', from: '', to: '' });
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -99,7 +99,7 @@ function SiteBudgets({ tabs }) {
 
   function load(next = params) {
     setLoading(true);
-    const q = [['quarter', next.quarter], ['fy', next.fy], ['site', next.site], ['orderSites', next.orderSites]]
+    const q = [['quarter', next.quarter], ['fy', next.fy], ['site', next.site], ['orderSites', next.orderSites], ['from', next.from], ['to', next.to]]
       .filter(([, v]) => v)
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&');
@@ -139,7 +139,7 @@ function SiteBudgets({ tabs }) {
         <Approvals items={data.approvals} />
         <Quarter data={data} loading={loading} onQuarter={(quarter) => change({ quarter })} onSaved={(msg) => { setNotice(msg); load(); }} onError={setError} />
         <Year data={data} loading={loading} onFy={(fy) => change({ fy })} onSite={(site) => change({ site })} />
-        <Orders data={data} onSites={(ids) => change({ orderSites: ids.join(',') })} />
+        <Orders data={data} onSites={(ids) => change({ orderSites: ids.join(',') })} onDates={(from, to) => change({ from, to })} />
       </s-stack>
     </s-page>
   );
@@ -537,19 +537,36 @@ function Year({ data, loading, onFy, onSite }) {
   );
 }
 
-function Orders({ data, onSites }) {
+function Orders({ data, onSites, onDates }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [dating, setDating] = useState(false);
+  const range = data.orderRange;
+  const [from, setFrom] = useState(range?.from || '');
+  const [to, setTo] = useState(range?.to || '');
+  const [dateError, setDateError] = useState('');
   const total = data.orders.reduce((t, o) => t + o.goodsExGst, 0);
   const chosen = data.orderSites || [];
   const chosenNames = data.sites.filter((s) => chosen.includes(s.id)).map((s) => s.name);
   const scope = chosen.length
     ? `${chosen.length} site${chosen.length === 1 ? '' : 's'}`
     : data.year.site ? data.sites.find((s) => s.id === data.year.site)?.name ?? '' : '';
+  function applyDates() {
+    if (!from && !to) { setDateError('Choose a From date, a To date, or both.'); return; }
+    if (from && to && from > to) { setDateError('The To date is before the From date.'); return; }
+    setDateError('');
+    setDating(false);
+    setOpen(true);
+    onDates(from, to);
+  }
+  function clearDates() {
+    setFrom(''); setTo(''); setDateError(''); setDating(false);
+    onDates('', '');
+  }
   return (
-    <s-section heading={`Order history: ${period(data.year.label).name}`}>
+    <s-section heading={`Order history: ${range ? 'chosen dates' : period(data.year.label).name}`}>
       <s-stack direction="block" gap="base">
-        <s-text color="subdued">{period(data.year.label).dates}{scope ? ` · ${scope}` : ''}</s-text>
+        <s-text color="subdued">{range ? range.label : period(data.year.label).dates}{scope ? ` · ${scope}` : ''}</s-text>
         <Toggle
           summary={`${data.orders.length}${data.orders.length === 200 ? '+' : ''} order${data.orders.length === 1 ? '' : 's'} · ${money(total)} ex GST`}
           open={open}
@@ -559,15 +576,33 @@ function Orders({ data, onSites }) {
         />
         <s-stack direction="inline" gap="base">
           {data.exportUrl && <s-button href={data.exportUrl} target="_blank" variant="secondary">Download CSV</s-button>}
-          <s-button variant="secondary" onClick={() => setPicking(!picking)}>{picking ? 'Close site filter' : 'Filter by sites'}</s-button>
+          <s-button variant="secondary" onClick={() => { setPicking(!picking); setDating(false); }}>{picking ? 'Close site filter' : 'Filter by sites'}</s-button>
+          <s-button variant="secondary" onClick={() => { setDating(!dating); setPicking(false); }}>{dating ? 'Close date filter' : 'Filter by date'}</s-button>
           {chosen.length > 0 && <s-button variant="secondary" onClick={() => onSites([])}>Clear site filter</s-button>}
+          {range && <s-button variant="secondary" onClick={clearDates}>Clear dates</s-button>}
         </s-stack>
+        {dating && (
+          <s-box padding="base" border="base" borderRadius="base">
+            <s-stack direction="block" gap="base">
+              <s-text color="subdued">Show orders placed between these dates (either can be left blank). The CSV covers the same dates.</s-text>
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-date-field label="From" value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
+                <s-date-field label="To" value={to} onChange={(e) => setTo(e.currentTarget.value)} />
+              </s-grid>
+              {dateError && <s-banner tone="critical">{dateError}</s-banner>}
+              <s-stack direction="inline" gap="base">
+                <s-button variant="primary" onClick={applyDates}>Show orders</s-button>
+                {range && <s-button variant="secondary" onClick={clearDates}>Clear dates</s-button>}
+              </s-stack>
+            </s-stack>
+          </s-box>
+        )}
         {chosen.length > 0 && !picking && (
           <s-text color="subdued">Showing {chosenNames.slice(0, 5).join(', ')}{chosenNames.length > 5 ? ` and ${chosenNames.length - 5} more` : ''}. The CSV covers the same sites.</s-text>
         )}
         {picking && <SitePicker sites={data.sites} initial={chosen} onApply={(ids) => { setPicking(false); setOpen(true); onSites(ids); }} />}
         {open && (<>
-        {!data.orders.length && <s-text color="subdued">No trade orders in this period.</s-text>}
+        {!data.orders.length && <s-text color="subdued">No trade orders {range ? 'between these dates' : 'in this period'}.</s-text>}
         {data.orders.map((o) => (
           <s-box key={o.id} padding="small-200" border="base" borderRadius="base">
             <s-stack direction="block" gap="small-300">

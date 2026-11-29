@@ -22,7 +22,13 @@ async function budgetsLoader(request: Request) {
     fy: url.searchParams.get("fy"),
     site: url.searchParams.get("site"),
     orderSites: (url.searchParams.get("orderSites") ?? "").split(",").filter(Boolean),
+    orderFrom: url.searchParams.get("from"),
+    orderTo: url.searchParams.get("to"),
+  }).catch((e) => {
+    if (e instanceof RangeError) return { rangeError: e.message };
+    throw e;
   });
+  if ("rangeError" in view) return c.cors(json({ error: view.rangeError }, 400));
   const siteRequests = await pendingSiteRequests(c.shop, c.buyer.companyId);
   return c.cors(json({ trade: true, isAdmin: true, company: c.buyer.companyName, ...view, siteRequests }));
 }

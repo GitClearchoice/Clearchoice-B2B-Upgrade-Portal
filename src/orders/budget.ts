@@ -29,6 +29,41 @@ export function sydneyMonthRange(month: string): { start: Date; end: Date } {
   return { start: sydneyMidnight(y, m, 1), end: sydneyMidnight(next[0]!, next[1]!, 1) };
 }
 
+/**
+ * A date range picked by the customer ("YYYY-MM-DD", Sydney dates, both days included) as UTC instants
+ * [start, end). Either end may be left out (from the first order / up to today). Returns null when
+ * neither is given; throws on a bad date, a "to" before "from", or a range over 5 years.
+ */
+export function parseDateRange(from: string | null | undefined, to: string | null | undefined, now = new Date()): { from: string | null; to: string | null; start: Date; end: Date } | null {
+  const f = (from ?? "").trim();
+  const t = (to ?? "").trim();
+  if (!f && !t) return null;
+  const day = (s: string, what: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const d = m && new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!));
+    if (!m || !d || d.getUTCMonth() !== +m[2]! - 1 || d.getUTCDate() !== +m[3]!) throw new RangeError(`The ${what} date isn't a real date`);
+    return [+m[1]!, +m[2]!, +m[3]!] as const;
+  };
+  const start = f ? sydneyMidnight(...day(f, "From")) : new Date(Date.UTC(2000, 0, 1));
+  let end: Date;
+  if (t) {
+    const [y, m, d] = day(t, "To");
+    const next = new Date(Date.UTC(y, m - 1, d + 1));
+    end = sydneyMidnight(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+  } else {
+    end = new Date(now.getTime() + 24 * 3600_000);
+  }
+  if (end <= start) throw new RangeError("The To date is before the From date");
+  if (f && t && end.getTime() - start.getTime() > 5 * 366 * 24 * 3600_000) throw new RangeError("Please choose a range of 5 years or less");
+  return { from: f || null, to: t || null, start, end };
+}
+
+/** "3 Oct 2026" for a "YYYY-MM-DD" date. */
+export function dayLabel(date: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 export function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-AU", { month: "long", year: "numeric", timeZone: "UTC" });

@@ -409,3 +409,21 @@ test("budgets CSV: write, read back (quotes, $ and commas), bad amounts refused"
   assert.throws(() => readBudgetCsv("Site,Every month\nA,lots"), /Not a valid amount: row 2/);
   assert.throws(() => readBudgetCsv("Name,Every month\nA,1"), /needs a "Site"/);
 });
+
+import { dayLabel, parseDateRange } from "../src/orders/budget.ts";
+
+test("order history date range: Sydney days, both ends included", () => {
+  assert.equal(parseDateRange("", null), null);
+  const r = parseDateRange("2026-10-01", "2026-10-31")!;
+  // Sydney is UTC+10 on 1 Oct (before DST starts 4 Oct) and UTC+11 on 1 Nov.
+  assert.equal(r.start.toISOString(), "2026-09-30T14:00:00.000Z");
+  assert.equal(r.end.toISOString(), "2026-10-31T13:00:00.000Z");
+  const open = parseDateRange("2026-11-01", "", new Date("2026-11-29T00:00:00Z"))!;
+  assert.equal(open.to, null);
+  assert.ok(open.end > new Date("2026-11-29T00:00:00Z"));
+  assert.equal(parseDateRange("", "2026-07-15")!.from, null);
+  assert.throws(() => parseDateRange("2026-02-30", ""), /From date isn't a real date/);
+  assert.throws(() => parseDateRange("2026-11-10", "2026-11-01"), /before the From/);
+  assert.throws(() => parseDateRange("2018-01-01", "2026-01-01"), /5 years/);
+  assert.equal(dayLabel("2026-10-03"), "3 Oct 2026");
+});
