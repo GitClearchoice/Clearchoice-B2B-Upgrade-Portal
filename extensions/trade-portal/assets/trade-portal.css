@@ -110,7 +110,19 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-list-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .cc-list-modal__done { margin: .25rem 0 .75rem; }
 .cc-lists { max-width: 40rem; margin: 0 0 1.5rem; padding: 1rem; border: 1px solid rgba(127,127,127,.35); border-radius: 8px; }
-.cc-lists__heading { margin: 0 0 .25rem; font-size: 1.15em; }
+.cc-lists { padding: 0; }
+.cc-lists__toggle { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .85rem 1rem; font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.cc-lists__toggle:focus-visible { outline: 3px solid rgba(228,0,70,.35); outline-offset: 2px; }
+.cc-lists__heading { flex: 1; margin: 0; font-size: 1.15em; font-weight: 700; }
+.cc-lists__heading small { font-size: .8em; font-weight: 400; opacity: .7; }
+.cc-lists__toggle-label { font-size: .9em; text-decoration: underline; }
+.cc-lists__chevron { width: .55rem; height: .55rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-top: -.25rem; transition: transform .15s; }
+.cc-lists.is-expanded .cc-lists__chevron { transform: rotate(-135deg); margin-top: .25rem; }
+#cc-lists-body { padding: 0 1rem 1rem; }
+.cc-lists > .cc-lists__msg { margin: 0 1rem .85rem; }
+.cc-lists__search { box-sizing: border-box; width: 100%; padding: .5rem .75rem; margin: 0 0 .75rem; font: inherit; border: 1px solid rgba(127,127,127,.5); border-radius: 999px; }
+.cc-lists__more { margin: .5rem 0 0; font-size: .9em; }
+.cc-lists__more span { opacity: .7; }
 .cc-lists__intro { margin: 0 0 .75rem; font-size: .9em; opacity: .8; }
 .cc-lists__msg { margin: 0 0 .75rem; font-weight: 600; }
 .cc-list { border-top: 1px solid rgba(127,127,127,.3); padding: .6rem 0; }
@@ -129,8 +141,7 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-lists__new-row { display: flex; gap: .5rem; }
 .cc-lists__new-row input { flex: 1; min-width: 0; padding: .5rem; font: inherit; }
 @media (max-width: 749px) {
-  .cc-list__head { flex-wrap: wrap; }
-  .cc-list__head .cc-btn { width: 100%; }
+  .cc-list__head .cc-btn { flex-shrink: 0; padding: .45rem .9rem; font-size: .9em; }
   .cc-list__items li { grid-template-columns: 1fr 5rem; }
   .cc-list__items li .cc-link { grid-column: 1 / -1; justify-self: start; }
   .cc-lists__new-row { flex-direction: column; }

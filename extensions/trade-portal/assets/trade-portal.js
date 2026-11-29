@@ -804,7 +804,13 @@
   // Cart page: the site's lists: add a list to the cart, edit quantities, rename, delete, save the cart as a list.
   function initCartLists(el) {
     var api = listsApi(el.dataset.proxy, el.dataset.location);
-    var state = { lists: [], site: "", open: null, msg: "", tone: "" };
+    // Collapsed to one line by default (buyers with many sites and lists); open/closed is remembered.
+    var OPEN_KEY = "cc-lists-open";
+    var LIST_PAGE = 10;
+    var expanded = false;
+    try { expanded = localStorage.getItem(OPEN_KEY) === "1"; } catch (x) {}
+    if (window.location.hash === "#cc-lists") expanded = true;
+    var state = { lists: [], site: "", open: null, msg: "", tone: "", search: "", shown: LIST_PAGE };
     var root = (window.Shopify && Shopify.routes && Shopify.routes.root) || "/";
 
     function say(msg, tone) { state.msg = msg; state.tone = tone || ""; }
@@ -839,16 +845,53 @@
       }
       return h + "</div>";
     }
+    function matching() {
+      var words = state.search.toLowerCase().split(/\s+/).filter(Boolean);
+      return state.lists.filter(function (l) {
+        var text = (l.name + " " + l.items.map(function (i) { return i.title + " " + (i.sku || ""); }).join(" ")).toLowerCase();
+        return words.every(function (w) { return text.indexOf(w) !== -1; });
+      });
+    }
+    // Just the lists (re-drawn while typing in the search box, so it keeps focus).
+    function listsHtml() {
+      if (!state.lists.length) return "<p class='cc-list__empty'>No lists yet. Save this cart as a list, or use “Add to shopping list” on any product.</p>";
+      var hits = matching();
+      if (!hits.length) return "<p class='cc-list__empty'>No lists match your search.</p>";
+      var shown = hits.slice(0, state.shown);
+      if (state.open && !shown.some(function (l) { return l.id === state.open; })) {
+        var o = hits.find(function (l) { return l.id === state.open; });
+        if (o) shown.push(o);
+      }
+      return shown.map(listHtml).join("") +
+        (hits.length > shown.length
+          ? "<p class='cc-lists__more'><span>Showing " + shown.length + " of " + hits.length + " lists.</span> <button type='button' class='cc-link' data-more>Show " + Math.min(LIST_PAGE, hits.length - shown.length) + " more</button></p>"
+          : "");
+    }
+    function drawLists() {
+      var box = el.querySelector("[data-cc-list-items]");
+      if (box) box.innerHTML = listsHtml();
+    }
     function render() {
       el.hidden = false;
-      el.innerHTML =
-        "<h3 class='cc-lists__heading'>Shopping lists</h3>" +
-        "<p class='cc-lists__intro'>Saved for <strong>" + esc(state.site) + "</strong> and shared with everyone who orders for this site.</p>" +
-        (state.msg ? "<p class='cc-lists__msg" + (state.tone === "error" ? " cc-trade-order__error" : "") + "' role='status'>" + esc(state.msg) + "</p>" : "") +
-        (state.lists.length ? state.lists.map(listHtml).join("") : "<p class='cc-list__empty'>No lists yet. Save this cart as a list, or use “Add to shopping list” on any product.</p>") +
-        "<div class='cc-lists__new'><label for='cc-new-list'>Save this cart as a new list</label>" +
-        "<div class='cc-lists__new-row'><input id='cc-new-list' type='text' maxlength='80' placeholder='List name, e.g. Weekly order' data-new-name>" +
-        "<button type='button' class='cc-btn' data-save-cart>Save list</button></div></div>";
+      var n = state.lists.length;
+      var summary = n ? n + " list" + (n === 1 ? "" : "s") : "none yet";
+      var html =
+        "<button type='button' class='cc-lists__toggle' data-expand aria-expanded='" + expanded + "' aria-controls='cc-lists-body'>" +
+        "<span class='cc-lists__heading'>Shopping lists <small>(" + esc(summary) + ")</small></span>" +
+        "<span class='cc-lists__toggle-label'>" + (expanded ? "Hide" : "Show") + "</span>" +
+        "<span class='cc-lists__chevron' aria-hidden='true'></span></button>" +
+        (state.msg ? "<p class='cc-lists__msg" + (state.tone === "error" ? " cc-trade-order__error" : "") + "' role='status'>" + esc(state.msg) + "</p>" : "");
+      if (expanded) {
+        html += "<div id='cc-lists-body'>" +
+          "<p class='cc-lists__intro'>Saved for <strong>" + esc(state.site) + "</strong> and shared with everyone who orders for this site.</p>" +
+          (n > 5 ? "<input type='search' class='cc-lists__search' placeholder='Search lists or products' aria-label='Search shopping lists' value='" + esc(state.search) + "' data-search>" : "") +
+          "<div data-cc-list-items>" + listsHtml() + "</div>" +
+          "<div class='cc-lists__new'><label for='cc-new-list'>Save this cart as a new list</label>" +
+          "<div class='cc-lists__new-row'><input id='cc-new-list' type='text' maxlength='80' placeholder='List name, e.g. Weekly order' data-new-name>" +
+          "<button type='button' class='cc-btn' data-save-cart>Save list</button></div></div></div>";
+      }
+      el.classList.toggle("is-expanded", expanded);
+      el.innerHTML = html;
     }
     function listOf(node) {
       var box = node.closest("[data-list]");
@@ -883,6 +926,14 @@
       var t = e.target.closest && e.target.closest("button");
       if (!t || !el.contains(t)) return;
       e.preventDefault();
+      if (t.hasAttribute("data-expand")) {
+        expanded = !expanded;
+        try { localStorage.setItem(OPEN_KEY, expanded ? "1" : "0"); } catch (x) {}
+        if (!expanded) say("");
+        render();
+        return;
+      }
+      if (t.hasAttribute("data-more")) { state.shown += LIST_PAGE; drawLists(); return; }
       var l = listOf(t);
       var box = t.closest("[data-list]");
       if (t.hasAttribute("data-toggle")) { state.open = state.open === l.id ? null : l.id; say(""); render(); return; }
@@ -928,10 +979,17 @@
         }));
       }
     });
+    el.addEventListener("input", function (e) {
+      if (!e.target.matches || !e.target.matches("[data-search]")) return;
+      state.search = e.target.value;
+      state.shown = LIST_PAGE;
+      drawLists();
+    });
     el.addEventListener("keydown", function (e) {
       // Enter in the list name or a quantity box mustn't submit the theme's cart form.
       if (e.key !== "Enter" || !e.target.matches || !e.target.matches("input")) return;
       e.preventDefault();
+      if (e.target.matches("[data-search]")) return;
       var btn = e.target.matches("[data-new-name]") ? el.querySelector("[data-save-cart]") : e.target.closest("[data-list]") && e.target.closest("[data-list]").querySelector("[data-save]");
       if (btn) btn.click();
     });
