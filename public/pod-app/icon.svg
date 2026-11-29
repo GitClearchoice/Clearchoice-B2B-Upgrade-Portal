@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Clearchoice proof of delivery: white delivery van with a tick, on Pantone 192 C red.
+       Full-bleed square (phones round the corners themselves). -->
+  <rect width="512" height="512" fill="#e40046"/>
+  <!-- van body: long cargo area, sloped windscreen, short bonnet -->
+  <path fill="#fff" d="M92 162h222c14 0 27 6 36 17l52 64 38 10c17 4 28 19 28 36v29c0 10-8 18-18 18H86c-10 0-18-8-18-18V186c0-13 11-24 24-24z"/>
+  <!-- side window -->
+  <path fill="#e40046" d="M326 186h14c6 0 11 3 15 7l38 48h-67z"/>
+  <!-- door line -->
+  <rect x="312" y="186" width="8" height="140" fill="#e40046"/>
+  <!-- wheels -->
+  <circle cx="150" cy="346" r="44" fill="#fff"/>
+  <circle cx="150" cy="346" r="22" fill="#e40046"/>
+  <circle cx="378" cy="346" r="44" fill="#fff"/>
+  <circle cx="378" cy="346" r="22" fill="#e40046"/>
+  <!-- wheel arches -->
+  <circle cx="150" cy="346" r="52" fill="none" stroke="#e40046" stroke-width="10"/>
+  <circle cx="378" cy="346" r="52" fill="none" stroke="#e40046" stroke-width="10"/>
+  <!-- tick: delivered -->
+  <path d="M140 222l36 36 74-74" fill="none" stroke="#e40046" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- speed lines -->
+  <g stroke="#fff" stroke-width="14" stroke-linecap="round">
+    <line x1="24" y1="206" x2="46" y2="206"/>
+    <line x1="14" y1="246" x2="46" y2="246"/>
+    <line x1="28" y1="286" x2="46" y2="286"/>
+  </g>
+</svg>

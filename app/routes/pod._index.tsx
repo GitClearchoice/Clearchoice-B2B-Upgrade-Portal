@@ -1,4 +1,4 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
+import type { ActionFunctionArgs, LinksFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { checkPin, isDriver, loginCookie, logoutCookie, podConfigured } from "../pod-driver.server";
@@ -12,6 +12,18 @@ export const meta: MetaFunction = () => [
   { name: "robots", content: "noindex" },
   { name: "theme-color", content: "#e40046" },
   { name: "apple-mobile-web-app-capable", content: "yes" },
+  { name: "mobile-web-app-capable", content: "yes" },
+  { name: "apple-mobile-web-app-title", content: "POD" },
+  { name: "application-name", content: "POD" },
+];
+
+// Home screen icon (white delivery van on Clearchoice red) and app name "POD" when drivers use
+// "Add to Home Screen". Files in public/pod-app/ (not public/pod: a folder named like the page makes the server redirect /pod to /pod/).
+export const links: LinksFunction = () => [
+  { rel: "apple-touch-icon", sizes: "180x180", href: "/pod-app/icon-180.png" },
+  { rel: "icon", type: "image/png", sizes: "32x32", href: "/pod-app/icon-32.png" },
+  { rel: "icon", type: "image/svg+xml", href: "/pod-app/icon.svg" },
+  { rel: "manifest", href: "/pod-app/manifest.webmanifest" },
 ];
 
 export const loader = ({ request }: LoaderFunctionArgs) => ({ configured: podConfigured(), signedIn: isDriver(request) });
