@@ -77,6 +77,10 @@
       Not a <form>: themes often wrap the cart page in their own cart <form>, and a nested form
       is dropped by the browser (and a submit button would send the theme's form to checkout).
     {%- endcomment -%}
+    {%- if block.settings.show_lists -%}
+      {%- comment -%} The site's shopping lists (filled in by trade-portal.js). {%- endcomment -%}
+      <div class="cc-lists" id="cc-lists" data-cc-lists data-proxy="/apps/b2b" data-location="{{ customer.current_location.id }}" hidden></div>
+    {%- endif -%}
     {%- comment -%} Quote for the buyer's approval / purchasing system (e.g. ApprovalMax Capture), valid 30 days. {%- endcomment -%}
     <div class="cc-trade-order__quote" data-cc-quote>
       <span class="cc-trade-order__quote-label">Need a quote for your purchase order?</span>
@@ -123,6 +127,7 @@
   "settings": [
     { "type": "text", "id": "heading", "label": "Heading", "default": "Place your trade order" },
     { "type": "checkbox", "id": "po_required", "label": "PO number required", "default": true },
+    { "type": "checkbox", "id": "show_lists", "label": "Show shopping lists", "default": true },
     { "type": "text", "id": "terms", "label": "Note under the button", "default": "Prices are ex GST. Your order is charged to your account and invoiced on your usual terms." }
   ]
 }
