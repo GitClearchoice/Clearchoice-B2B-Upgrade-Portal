@@ -244,6 +244,7 @@ model Feedback {
   message       String
   pageUrl       String?
   source        String // store | account
+  customerId    String? // Customer GID (daily limit per person)
   customerName  String
   customerEmail String?
   companyId     String?
@@ -256,4 +257,7 @@ model Feedback {
 
   @@index([shop, status, createdAt])
   @@index([shop, customerEmail, createdAt])
+  @@index([shop, customerId, createdAt])
+  @@index([shop, companyId, createdAt])
+  @@index([shop, createdAt])
 }

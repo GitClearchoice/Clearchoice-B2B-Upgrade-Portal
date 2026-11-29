@@ -4,7 +4,9 @@ import prisma from "./db.server";
 import { emailer } from "./orders.server";
 import { feedbackEmail } from "../src/email/templates.ts";
 import {
-  FEEDBACK_DAILY_LIMIT,
+  LIMIT_MESSAGES,
+  feedbackLimitHit,
+  feedbackLimits,
   FEEDBACK_KINDS,
   FEEDBACK_STATUSES,
   FeedbackError,
@@ -31,9 +33,7 @@ export async function createFeedback(shop: string, buyer: BuyerContext, raw: unk
     const view = String((raw as { page?: unknown } | null)?.page ?? "");
     f.pageUrl = `Company Management${ACCOUNT_VIEWS.includes(view) ? ` › ${view}` : ""}`;
   }
-  const since = new Date(Date.now() - 24 * 3600_000);
-  const recent = await prisma.feedback.count({ where: { shop, customerName: buyer.name, customerEmail: buyer.email, createdAt: { gte: since } } });
-  if (recent >= FEEDBACK_DAILY_LIMIT) throw new FeedbackError("Thanks, we've had a lot of feedback from you today. Please email us instead.");
+  await checkLimits(shop, buyer);
   const row = await prisma.feedback.create({
     data: {
       shop,
@@ -41,6 +41,7 @@ export async function createFeedback(shop: string, buyer: BuyerContext, raw: unk
       message: f.message,
       pageUrl: f.pageUrl,
       source,
+      customerId: buyer.customerId,
       customerName: buyer.name,
       customerEmail: buyer.email,
       companyId: buyer.companyId,
@@ -68,6 +69,44 @@ export async function createFeedback(shop: string, buyer: BuyerContext, raw: unk
     console.warn("[feedback] no FEEDBACK_EMAIL or STAFF_EMAIL: saved without emailing");
   }
   return row;
+}
+
+/** Throws (with a message for the customer) when a limit is reached. Tells staff once a day if the store cap is hit. */
+async function checkLimits(shop: string, buyer: BuyerContext) {
+  const limits = feedbackLimits(process.env);
+  const now = new Date();
+  const since = new Date(now.getTime() - 24 * 3600_000);
+  const day = { shop, createdAt: { gte: since } };
+  const [person, company, store, last] = await Promise.all([
+    prisma.feedback.count({ where: { ...day, customerId: buyer.customerId } }),
+    prisma.feedback.count({ where: { ...day, companyId: buyer.companyId } }),
+    prisma.feedback.count({ where: day }),
+    prisma.feedback.findFirst({ where: { shop, customerId: buyer.customerId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+  ]);
+  const hit = feedbackLimitHit({ person, company, store, lastByPerson: last?.createdAt ?? null }, limits, now);
+  if (!hit) return;
+  console.warn(`[feedback] limit "${hit}" reached for ${buyer.companyName} / ${buyer.name} (person ${person}, company ${company}, store ${store})`);
+  if (hit === "store") await alertStoreCap(shop, limits.perStore);
+  throw new FeedbackError(LIMIT_MESSAGES[hit]);
+}
+
+// Once per Sydney day: "the online feedback limit was reached", so staff know customers are being turned away.
+let storeCapAlerted = "";
+async function alertStoreCap(shop: string, cap: number) {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
+  if (storeCapAlerted === `${shop} ${today}`) return;
+  storeCapAlerted = `${shop} ${today}`;
+  const to = process.env.FEEDBACK_EMAIL || process.env.STAFF_EMAIL;
+  if (!to) return;
+  const url = feedbackAdminUrl(shop);
+  const text = `The store has received ${cap} feedback messages in the last 24 hours, the daily limit (FEEDBACK_LIMIT_PER_DAY). Customers are being asked to try again tomorrow or contact you directly.${url ? `\n\nFeedback page: ${url}` : ""}`;
+  await emailer()
+    .send({ to, subject: "Feedback daily limit reached", html: `<p>${text.replace(/\n/g, "<br>")}</p>`, text, tag: "feedback-limit" })
+    .catch((err) => console.error(`[feedback] limit email: ${err.message}`));
+}
+
+export function currentFeedbackLimits() {
+  return feedbackLimits(process.env);
 }
 
 export async function listFeedback(shop: string, status: string | null) {

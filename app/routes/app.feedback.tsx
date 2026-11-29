@@ -2,7 +2,7 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { FeedbackError, listFeedback, updateFeedback } from "../feedback.server";
+import { FeedbackError, currentFeedbackLimits, listFeedback, updateFeedback } from "../feedback.server";
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, type FeedbackKind, type FeedbackStatus } from "../../src/b2b/feedback.ts";
 
 // Staff page: feedback from trade customers (store Feedback button and Company Management page), newest first.
@@ -15,6 +15,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { rows, counts } = await listFeedback(session.shop, status === "open" || status === "all" ? null : status);
   const shown = status === "open" ? rows.filter((r) => r.status !== "done") : rows;
   return {
+    limits: currentFeedbackLimits(),
     status,
     highlight: url.searchParams.get("id"),
     counts,
@@ -36,6 +37,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+const lim = (n: number) => (n ? String(n) : "no limit");
 const tone = (s: string) => (s === "new" ? "critical" : s === "in_progress" ? "warning" : "success");
 
 export default function FeedbackPage() {
@@ -57,6 +59,14 @@ export default function FeedbackPage() {
         <s-paragraph>
           Feedback from trade customers, sent with the Feedback button in the store or from the Company Management page. Each one is also
           emailed to the staff address; reply to that email to answer the customer.
+        </s-paragraph>
+        <s-paragraph>
+          <s-text color="subdued">
+            Protection limits (last 24 hours): {lim(data.limits.perPerson)} per person, {lim(data.limits.perCompany)} per company,{" "}
+            {lim(data.limits.perStore)} for the whole store, and {data.limits.gapSeconds ? `${data.limits.gapSeconds} seconds` : "no wait"} between one
+            person's messages. Change them in Render with FEEDBACK_LIMIT_PER_PERSON, FEEDBACK_LIMIT_PER_COMPANY, FEEDBACK_LIMIT_PER_DAY and
+            FEEDBACK_MIN_SECONDS_BETWEEN (0 = no limit). If the store limit is reached, staff get one email that day.
+          </s-text>
         </s-paragraph>
         <s-stack direction="inline" gap="base">
           {filters.map(([k, label]) =>
