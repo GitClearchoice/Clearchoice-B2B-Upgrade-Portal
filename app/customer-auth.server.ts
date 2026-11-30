@@ -20,7 +20,17 @@ export async function customerContext(request: Request): Promise<CustomerContext
   const sub = String(sessionToken.sub ?? "");
   const { admin } = await unauthenticated.admin(shop);
   const shopify = graphqlFor(admin);
-  const data = await shopify<BuyerQueryData>(BUYER_QUERY, { id: sub.startsWith("gid://") ? sub : `gid://shopify/Customer/${sub}` });
+  // The checkout & accounts editor previews with a sample customer that isn't a real customer: treat anyone
+  // who can't be looked up as "not a trade customer" (the extensions then show nothing) instead of an error.
+  const id = /^gid:\/\/shopify\/Customer\/\d+$/.test(sub) ? sub : /^\d+$/.test(sub) ? `gid://shopify/Customer/${sub}` : null;
+  let data: BuyerQueryData = { customer: null };
+  if (id) {
+    try {
+      data = await shopify<BuyerQueryData>(BUYER_QUERY, { id });
+    } catch (e) {
+      console.warn(`[customer] couldn't look up ${id}: ${(e as Error).message}`);
+    }
+  }
   let buyer: BuyerContext | null = null;
   try {
     buyer = buyerContext(data);
