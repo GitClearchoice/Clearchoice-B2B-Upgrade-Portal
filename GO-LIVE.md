@@ -60,15 +60,16 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
   Done 30 Nov: live app version 3 active, installed on Clearchoice Products, home page shows the live sync counts.
 
 ## 5. Import the trade customers (1–2 hours incl. review)
-- [ ] Make `.env.live` on your PC: copy `.env`, then change
+- [x] Make `.env.live` on your PC: copy `.env`, then change
   - `UNLEASHED_API_ID` / `UNLEASHED_API_KEY` → **live**
   - `SHOPIFY_SHOP=clearchoice-products-pty-limited.myshopify.com`
   - `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` → the **live** app's
   - (the live list file `data/live-trade-customers.csv` is set automatically by `config/live.env`)
 - [ ] `npm run trade:candidates:live` → open `data/live-trade-customers.csv` in Excel, set Include **Y/N**, save as CSV.
-- [ ] `npm run import:companies:live -- --only "ASSETLINKSERVICESPTYLTD"` (dry run) → check the output.
-- [ ] Same with `--apply` for that one company → check it in the live admin (**Customers → Companies**): sites, payment terms, contacts. **If Shopify refuses to create the company, stop and tell me** (that would be a plan restriction on the live store).
+- [x] `npm run import:companies:live -- --only "ASSETLINKSERVICESPTYLTD"` (dry run) → check the output.
+- [x] Same with `--apply` for that one company → check it in the live admin (**Customers → Companies**): sites, payment terms, contacts. **If Shopify refuses to create the company, stop and tell me** (that would be a plan restriction on the live store).
 - [ ] `npm run import:companies:live -- --apply` for everyone. Then `data/skipped-sites.csv` lists sites to fix in Unleashed (re-running adds the fixed ones).
+  30 Nov: Assetlink (ASSETLINKSERVICESPTYLTD) imported on live and checked: 153 sites, admin payables@assetlink.com.au, Net 30. Live accepts B2B companies (no plan restriction). The first live list was altered when re-saved in Excel (codes and dates): re-create it with `npm run trade:candidates:live`, change **only** the Include column, save as **CSV UTF-8**. Read-only check of a code: `npm run find:customer:live -- "name"`.
 
 ## 6. Theme, on the "Trade portal setup" copy (45 min)
 Theme editor on the **copy** (not the published theme):
