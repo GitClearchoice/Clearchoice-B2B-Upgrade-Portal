@@ -4,7 +4,7 @@ Upload this file to the new Claude project, then start a chat with:
 "Read clearchoice-b2b-handover.md and continue from 'Next steps'."
 
 ## Decisions made
-- Store: clearchoiceproducts.com, Shopify **Grow** plan. Dev store: **clearchoice-upgrade.myshopify.com**.
+- Store: clearchoiceproducts.com (myshopify name **clearchoice-products-pty-limited.myshopify.com**), Shopify **Grow** plan. Dev store: **clearchoice-upgrade.myshopify.com**.
 - Unleashed is the inventory system. **Retail** orders sync Shopify → Unleashed via the **Unleashed Software public app** (Shopify Order Status = Paid, on both live and dev integrations). **Trade orders don't use that app** (see below). The "Trade+ Portal" is Unleashed's own separate B2B portal.
 - ~200 trade customers. Most use Unleashed **Sell Price Tiers**; ~10% have their own Customer Pricing.
 - Trade customers pay **on account, net terms, invoiced later**.

@@ -4,7 +4,7 @@ The live store gets its **own copy** of everything, so the dev store (clearchoic
 
 | | Dev (testing) | Live |
 |---|---|---|
-| Shopify store | clearchoice-upgrade.myshopify.com | clearchoiceproducts.com |
+| Shopify store | clearchoice-upgrade.myshopify.com | clearchoiceproducts.com (clearchoice-products-pty-limited.myshopify.com) |
 | Shopify app config | `shopify.app.toml` | `shopify.app.live.toml` |
 | App name / Client ID | Clearchoice B2B Portal (Dev) / `4b83…` | Clearchoice B2B Portal / `fe997c96…` |
 | Render blueprint | `render.yaml` | `render.live.yaml` |
@@ -55,14 +55,14 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
 ## 4. Deploy and install the live app (15 min)
 - [x] On your PC: `npm run shopify app deploy -- --config live` → **Yes** to release.
 - [x] Dev Dashboard (dev.shopify.com, logged in as the store owner) → the live app → **Install app** → choose the **clearchoiceproducts** store → approve the access it asks for.
-  If you see a **Distribution** step instead: choose **Custom distribution**, enter `clearchoiceproducts.myshopify.com`, copy the install link and open it while logged in to the live admin.
+  If you see a **Distribution** step instead: choose **Custom distribution**, enter `clearchoice-products-pty-limited.myshopify.com`, copy the install link and open it while logged in to the live admin.
 - [x] Live admin → **Apps → Clearchoice B2B Portal**: the home page should show the sync counts (products, customers, prices). Click **Send test email**.
   Done 30 Nov: live app version 3 active, installed on Clearchoice Products, home page shows the live sync counts.
 
 ## 5. Import the trade customers (1–2 hours incl. review)
 - [ ] Make `.env.live` on your PC: copy `.env`, then change
   - `UNLEASHED_API_ID` / `UNLEASHED_API_KEY` → **live**
-  - `SHOPIFY_SHOP=clearchoiceproducts.myshopify.com`
+  - `SHOPIFY_SHOP=clearchoice-products-pty-limited.myshopify.com`
   - `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` → the **live** app's
   - (the live list file `data/live-trade-customers.csv` is set automatically by `config/live.env`)
 - [ ] `npm run trade:candidates:live` → open `data/live-trade-customers.csv` in Excel, set Include **Y/N**, save as CSV.
