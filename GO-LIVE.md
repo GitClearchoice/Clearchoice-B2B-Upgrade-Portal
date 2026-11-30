@@ -78,8 +78,9 @@ Theme editor on the **copy** (not the published theme):
 - [x] **App embeds → Trade portal**: on. Check the "Theme price elements" and "Theme cart price elements" boxes hide this theme's prices (compare with the dev theme if unsure).
 - [x] **Products → Default product**: add the **Trade price** block under the price.
 - [x] **Cart**: add the **Trade order** block; then **Add section → Apps → Shopping lists** (its own section, below the cart).
-- [ ] Header account popup: same edit as on the dev theme, step by step in **`docs/theme-account-popup.md`** (two menus, one header code change, pick the menus in Header → Customer account).
+- [x] Header account popup: same edit as on the dev theme, step by step in **`docs/theme-account-popup.md`** (two menus, one header code change, pick the menus in Header → Customer account).
 - [ ] Save. Use **Preview** while logged in as a test trade buyer to check product prices, cart, quote, shopping lists.
+  30 Nov: done on Trade Portal Setup (embed, Trade price, Trade order, Shopping lists section, account popup menus "Trade Account Menu" / "Retail Account Menu"). SparkLayer Wholesale (another wholesale app) wasn't used on the live theme and has been uninstalled, so nothing else changes trade prices. Still to do: preview as a test trade buyer.
 
 ## 7. Customer accounts (live) (15 min)
 - [ ] **Settings → Checkout → Customize** (customer accounts): corner radius fully rounded (capsule buttons).
