@@ -64,7 +64,7 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
   - `UNLEASHED_API_ID` / `UNLEASHED_API_KEY` → **live**
   - `SHOPIFY_SHOP=clearchoiceproducts.myshopify.com`
   - `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` → the **live** app's
-  - add `TRADE_CSV_PATH=data/live-trade-customers.csv` (keeps the dev list separate)
+  - (the live list file `data/live-trade-customers.csv` is set automatically by `config/live.env`)
 - [ ] `npm run trade:candidates:live` → open `data/live-trade-customers.csv` in Excel, set Include **Y/N**, save as CSV.
 - [ ] `npm run import:companies:live -- --only "ASSETLINKSERVICESPTYLTD"` (dry run) → check the output.
 - [ ] Same with `--apply` for that one company → check it in the live admin (**Customers → Companies**): sites, payment terms, contacts. **If Shopify refuses to create the company, stop and tell me** (that would be a plan restriction on the live store).

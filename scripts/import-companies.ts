@@ -38,7 +38,7 @@ try {
   const rows = parseCsvObjects(await readFile(csvPath, "utf8"));
   codes = rows.filter((r) => /^y(es)?$/i.test(r["Include"] ?? "")).map((r) => r["Customer Code"]).filter(Boolean);
 } catch {
-  console.log(`Can't read ${csvPath}. Run: npm run trade:candidates`);
+  console.log(`Can't read ${csvPath}. Run: npm run trade:candidates${process.env.IMPORT_TARGET === "live" ? ":live" : ""}`);
   process.exit(1);
 }
 // Groups: several Unleashed customers run by one person → one Shopify company (config/company-groups.csv).
@@ -59,7 +59,7 @@ if (only) {
 }
 if (!codes.length) { console.log("No customers marked Include = Y."); process.exit(0); }
 
-console.log(`${apply ? "APPLYING to" : "Dry run against"} ${admin.shopDomain} for ${codes.length} customer(s)${groups.size ? ` (${groups.size} group(s) from config/company-groups.csv)` : ""}.${apply ? "" : " Nothing will be changed."}`);
+console.log(`${process.env.IMPORT_TARGET === "live" ? "LIVE: " : ""}${apply ? "APPLYING to" : "Dry run against"} ${admin.shopDomain} (list ${csvPath}) for ${codes.length} customer(s)${groups.size ? ` (${groups.size} group(s) from config/company-groups.csv)` : ""}.${apply ? "" : " Nothing will be changed."}`);
 
 const { client } = loadConfig();
 console.log("Reading customers and delivery addresses from Unleashed…");
@@ -135,10 +135,10 @@ const reportPath = apply ? "data/import-report.csv" : "data/import-dry-run.csv";
 await writeSafely(reportPath, toCsv([REPORT_HEADER, ...results.map(reportRow)]));
 const skipped = plans.flatMap(skippedRows);
 if (skipped.length) {
-  await writeSafely("data/skipped-sites.csv", toCsv([SKIPPED_HEADER, ...skipped]));
+  await writeSafely(process.env.SKIPPED_SITES_PATH ?? "data/skipped-sites.csv", toCsv([SKIPPED_HEADER, ...skipped]));
   console.log(`\n${skipped.length} site(s) skipped because of their address. Most common reasons:`);
   for (const [reason, n] of reasonCounts(plans).slice(0, 6)) console.log(`  ${String(n).padStart(4)}  ${reason}`);
-  console.log("Details (fix these on the customer's Delivery tab in Unleashed, then re-run): data/skipped-sites.csv");
+  console.log(`Details (fix these on the customer's Delivery tab in Unleashed, then re-run): ${process.env.SKIPPED_SITES_PATH ?? "data/skipped-sites.csv"}`);
 }
 const count = (s: string) => results.filter((r) => r.status === s).length;
 console.log(`\n${apply ? "Done" : "Dry run done"}: ${count("created")} created, ${count("updated")} updated, ${count("unchanged")} unchanged, ${count("skipped")} skipped, ${count("error")} errors.`);
