@@ -80,15 +80,20 @@ Theme editor on the **copy** (not the published theme):
 - [x] **Cart**: add the **Trade order** block; then **Add section → Apps → Shopping lists** (its own section, below the cart).
 - [x] Header account popup: same edit as on the dev theme, step by step in **`docs/theme-account-popup.md`** (two menus, one header code change, pick the menus in Header → Customer account).
 - [ ] Save. Use **Preview** while logged in as a test trade buyer to check product prices, cart, quote, shopping lists.
-  30 Nov: done on Trade Portal Setup (embed, Trade price, Trade order, Shopping lists section, account popup menus "Trade Account Menu" / "Retail Account Menu"). SparkLayer Wholesale (another wholesale app) wasn't used on the live theme and has been uninstalled, so nothing else changes trade prices. Still to do: preview as a test trade buyer.
+  30 Nov: done on Trade Portal Setup (embed, Trade price, Trade order, Shopping lists section, account popup menus "Trade Account Menu" / "Retail Account Menu"). SparkLayer Wholesale (another wholesale app) wasn't used on the live theme and has been uninstalled, so nothing else changes trade prices. Preview as a test trade buyer (contact on Assetlink, private window) passed 30 Nov: trade prices and + Add to list on products and cards, empty cart shows Delivering to + Shopping lists (the Shopping lists block must be inside the separate **Apps** section), cart with a product shows the trade order table and working quote PDF/CSV.
 
 ## 7. Customer accounts (live) (15 min)
-- [ ] **Settings → Checkout → Customize** (customer accounts): corner radius fully rounded (capsule buttons).
-- [ ] **Content → Menus → Customer account main menu** → add the app page **Company Management**.
-- [ ] Customer account **Profile**: add the **Purchase orders** block.
+- [x] Checkout & accounts: a **copy** of the active configuration ("Copy of Clearchoice Products…", Draft) has the **Purchase orders** block on Profile; **publish that copy on go-live day**. Corner radius isn't offered on the live store's plan (Grow), so Shopify's own buttons on Company Management keep standard corners; everything we style stays capsule-shaped.
+- [x] **Content → Menus → Customer account main menu** → **Company Management** (link: Site budgets).
+- [x] Customer account **Profile**: **Purchase orders** block (on the configuration copy, see above).
 
 ## 8. Test before anyone else sees it (1–2 hours)
-Use an internal test company (your own email as buyer and as head-office admin) and one friendly customer.
+**Internal test company**, so test orders and emails never reach a real customer:
+1. Live Unleashed: create a customer, e.g. code **ZZTEST**, name "Clearchoice Test Co", **Email = one of your own addresses** (this becomes the head-office admin), a sell price tier, payment terms, and 2–3 delivery addresses (complete: street, suburb, state, postcode) on the Delivery tab.
+2. `npm run import:companies:live -- --only "ZZTEST"` (dry run) → then with `--apply`.
+3. Move the preview test login from Assetlink to the test company (a person can belong to one company only): Assetlink → remove the contact; Clearchoice Test Co → add it, Ordering only, on 1–2 sites.
+4. Orders from the test company go to live Unleashed as **Parked** sales orders under ZZTEST: delete them in Unleashed after testing.
+Then one friendly customer, once the internal tests pass.
 - [ ] Prices match live Unleashed for a few products (tier, quantity break, customer price).
 - [ ] Order within budget: with a PO; without a PO ("PO REQUIRED"); company that doesn't use POs.
 - [ ] Order over budget → approval email → approve with a change; another → decline.
