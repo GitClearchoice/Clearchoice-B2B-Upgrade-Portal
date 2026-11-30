@@ -68,8 +68,10 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
 - [ ] `npm run trade:candidates:live` → open `data/live-trade-customers.csv` in Excel, set Include **Y/N**, save as CSV.
 - [x] `npm run import:companies:live -- --only "ASSETLINKSERVICESPTYLTD"` (dry run) → check the output.
 - [x] Same with `--apply` for that one company → check it in the live admin (**Customers → Companies**): sites, payment terms, contacts. **If Shopify refuses to create the company, stop and tell me** (that would be a plan restriction on the live store).
-- [ ] `npm run import:companies:live -- --apply` for everyone. Then `data/skipped-sites.csv` lists sites to fix in Unleashed (re-running adds the fixed ones).
+- [x] (first group, 30 Nov) `npm run import:companies:live -- --apply` for everyone. Then `data/skipped-sites.csv` lists sites to fix in Unleashed (re-running adds the fixed ones).
   30 Nov: Assetlink (ASSETLINKSERVICESPTYLTD) imported on live and checked: 153 sites, admin payables@assetlink.com.au, Net 30. Live accepts B2B companies (no plan restriction). The first live list was altered when re-saved in Excel (codes and dates): re-create it with `npm run trade:candidates:live`, change **only** the Include column, save as **CSV UTF-8**. Read-only check of a code: `npm run find:customer:live -- "name"`.
+
+  30 Nov: first group of **14 critical customers** live (13 created + Assetlink): Aster Services, Serco, Assetlink, Landon, Solo Cleaning, Cleanspace Labour, Facility Master, FIT Services Group (CMMD + Grimesquad + FIT Services Syd), Civil Cleaning, Global Hospitality Solutions, ICM, Deluxe Cleaning, Ikon Cleaning, BIC Services. 977 sites skipped for incomplete Unleashed addresses (`data/live-skipped-sites.csv`). Later: mark more rows Y in the same `data/live-trade-customers.csv` and re-run (existing companies are left alone); HealthShare NSW and Ecomist groups not included yet.
 
 ## 6. Theme, on the "Trade portal setup" copy (45 min)
 Theme editor on the **copy** (not the published theme):
