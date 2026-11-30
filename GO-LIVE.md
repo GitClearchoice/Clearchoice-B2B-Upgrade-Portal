@@ -75,10 +75,10 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
 
 ## 6. Theme, on the "Trade portal setup" copy (45 min)
 Theme editor on the **copy** (not the published theme):
-- [ ] **App embeds → Trade portal**: on. Check the "Theme price elements" and "Theme cart price elements" boxes hide this theme's prices (compare with the dev theme if unsure).
-- [ ] **Products → Default product**: add the **Trade price** block under the price.
-- [ ] **Cart**: add the **Trade order** block; then **Add section → Apps → Shopping lists** (its own section, below the cart).
-- [ ] Header account popup: same edit as on the dev theme (see HANDOVER "Theme: account popup"): create the **Trade account menu** and **Retail account menu**, and pick them in Header → Customer account. **(Claude)** can walk you through it.
+- [x] **App embeds → Trade portal**: on. Check the "Theme price elements" and "Theme cart price elements" boxes hide this theme's prices (compare with the dev theme if unsure).
+- [x] **Products → Default product**: add the **Trade price** block under the price.
+- [x] **Cart**: add the **Trade order** block; then **Add section → Apps → Shopping lists** (its own section, below the cart).
+- [ ] Header account popup: same edit as on the dev theme, step by step in **`docs/theme-account-popup.md`** (two menus, one header code change, pick the menus in Header → Customer account).
 - [ ] Save. Use **Preview** while logged in as a test trade buyer to check product prices, cart, quote, shopping lists.
 
 ## 7. Customer accounts (live) (15 min)
