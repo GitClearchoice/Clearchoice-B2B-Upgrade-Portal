@@ -85,7 +85,15 @@ const ctx = { admin, dryRun: !apply, templates, companyMap };
 
 const results: ImportResult[] = [];
 const plans: CompanyPlan[] = [];
-const notFound = (code: string): ImportResult => ({ code, name: "", status: "error", companyId: "", sitesCreated: 0, sitesExisting: 0, sitesUpdated: 0, changes: [], sitesSkipped: [], contact: "", paymentTerms: "", notes: ["not found in Unleashed"] });
+// Not found: say how many customers were read and which codes look close (spaces, case), so a code changed
+// in Excel or in Unleashed is easy to spot.
+const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+const notFound = (code: string): ImportResult => {
+  const close = customers.filter((c) => squash(c.CustomerCode) === squash(code) || squash(c.CustomerName ?? "") === squash(code)).map((c) => `[${c.CustomerCode}]`);
+  const note = `not found in Unleashed: no customer code exactly [${code}] among ${customers.length} customers${close.length ? `; close: ${close.join(", ")}` : ""}`;
+  console.log(`  ${note}`);
+  return { code, name: "", status: "error", companyId: "", sitesCreated: 0, sitesExisting: 0, sitesUpdated: 0, changes: [], sitesSkipped: [], contact: "", paymentTerms: "", notes: [note] };
+};
 
 // Work units: single customers, plus one unit per group that has any member in the list.
 type Unit = { label: string; plan: () => Promise<CompanyPlan | ImportResult> };
