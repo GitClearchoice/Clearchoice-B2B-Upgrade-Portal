@@ -154,7 +154,8 @@ export function startOrderRetryLoop() {
  * https://shopify.com/123/account/pages/01a2…), optionally a view: "orders" | "lists" | "managers".
  */
 export function companyManagementUrl(view?: string): string | null {
-  const base = (process.env.COMPANY_MANAGEMENT_URL ?? "").trim().replace(/\/+$/, "").replace(/\/(orders|lists|managers)$/, "");
+  // Ignore anything after ? or # (a copied address bar has the buyer's session details there).
+  const base = (process.env.COMPANY_MANAGEMENT_URL ?? "").trim().replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/\/(orders|lists|managers)$/, "");
   if (!/^https:\/\/[^ ]+\/account\/pages\/[\w-]+$/.test(base)) return null;
   return view ? `${base}/${view}` : base;
 }
