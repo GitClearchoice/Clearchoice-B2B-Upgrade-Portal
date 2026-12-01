@@ -110,6 +110,7 @@ export function orderDeps(shopify: ShopifyGraphql): OrderDeps {
       appUrl: process.env.SHOPIFY_APP_URL ?? "",
       tokenSecret: process.env.SHOPIFY_API_SECRET ?? "",
       staffEmail: process.env.STAFF_EMAIL || null,
+      ordersPageUrl: companyManagementUrl("orders"),
     },
     unleashed: { post: (p, b) => c.post(p, b), get: (p) => c.get(p), warehouses: () => c.warehouses(), taxes: () => c.taxes() },
     store: priceStore,
@@ -146,4 +147,14 @@ export function startOrderRetryLoop() {
       console.error(`[orders] retry loop: ${(e as Error).message}`);
     }
   }, 5 * 60_000);
+}
+
+/**
+ * The store's Company Management page in the customer account (COMPANY_MANAGEMENT_URL on Render, e.g.
+ * https://shopify.com/123/account/pages/01a2…), optionally a view: "orders" | "lists" | "managers".
+ */
+export function companyManagementUrl(view?: string): string | null {
+  const base = (process.env.COMPANY_MANAGEMENT_URL ?? "").trim().replace(/\/+$/, "").replace(/\/(orders|lists|managers)$/, "");
+  if (!/^https:\/\/[^ ]+\/account\/pages\/[\w-]+$/.test(base)) return null;
+  return view ? `${base}/${view}` : base;
 }

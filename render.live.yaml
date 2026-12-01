@@ -67,6 +67,10 @@ services:
       # Proof of delivery: the drivers' PIN for https://<app>/pod (changing it signs every phone out).
       - key: POD_DRIVER_PIN
         sync: false
+      # The Company Management page in customer accounts (open it as a trade buyer and copy the address),
+      # for "Add your PO number" in order emails. Without it the email links to the account home.
+      - key: COMPANY_MANAGEMENT_URL
+        sync: false
 
   # 2:00am Sydney in summer (AEDT), 1:00am in winter. Render cron times are UTC.
   - type: cron
