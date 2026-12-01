@@ -47,7 +47,7 @@ Tick each step as you go. Steps marked **(Claude)** are mine: send me what they 
   - `POSTMARK_SERVER_TOKEN`: the same token as dev. `STAFF_EMAIL`: who gets staff emails.
   - `POD_DRIVER_PIN`: a new PIN for the drivers (different from the dev one).
   - Optional: `FEEDBACK_EMAIL`, `FEEDBACK_LIMIT_*`, `ORDER_STATUS_EVERY_HOURS`.
-  - `COMPANY_MANAGEMENT_URL`: the Company Management page's address in customer accounts (open it as a trade buyer and copy the address bar), so "Add your PO number" in order emails opens My orders. Live (1 Dec): set after the page was added in the checkout & accounts editor.
+  - `COMPANY_MANAGEMENT_URL`: the Company Management page's address in customer accounts (open it as a trade buyer and copy the address bar), so "Add your PO number" in order emails opens My orders. Live (1 Dec): set to https://shopify.com/70151110968/account/pages/01a229a5-0c23-7e78-99f0-612a125dae98 (part before the ?), confirmed: the email button opens My orders.
 - [x] When the web service is up, check its address at the top of its page. **If it isn't exactly `https://clearchoice-b2b-live.onrender.com`, tell me (Claude)**: the account pages and app config need the real one.
 - [x] Check the warehouse: Render → clearchoice-b2b-live → Environment → `UNLEASHED_WAREHOUSE` must match the warehouse name in live Unleashed exactly (now: "Clearchoice Factory").
 - [x] **clearchoice-b2b-live-sync** (cron job) → **Trigger Run**. It loads live products, prices and customers (takes a few minutes).
