@@ -114,7 +114,7 @@ Then one friendly customer, once the internal tests pass.
 
 ## 9. Go live
 Rollback if needed: Themes → publish the previous live theme again (trade buyers then see the old site; trade data stays). The checkout & accounts configuration with the portal is already published (1 Dec) and only shows to logged-in trade customers.
-- [x] Publish the **"Trade portal setup"** theme. (1 Dec 2026: published; the portal is live.)
+- [x] Publish the **"Trade portal setup"** theme. (1 Dec 2026: published; the portal is live. Go-live checks passed: retail logged out normal, trade buyer sees trade prices / Place order / no Checkout / Company Management, mobile OK.)
 - [ ] Budgets: set by staff (app → Site budgets) or by each head-office admin.
 - [ ] Tell trade customers: login link, how to order, PO options, Company Management.
 - [ ] Drivers: send the POD link and PIN; they add it to their home screen (van icon "POD").
