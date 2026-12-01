@@ -7,14 +7,17 @@ import { checkPin, isDriver, loginCookie, logoutCookie, podConfigured } from "..
 // Sign in once with the driver PIN (POD_DRIVER_PIN), then per delivery: invoice number → check it's the
 // right delivery → up to 3 photos → Send. Photos are shrunk on the phone before they're uploaded.
 
-export const meta: MetaFunction = () => [
-  { title: "Proof of delivery · Clearchoice" },
+// The dev copy (Unleashed sandbox) is clearly marked, so nobody sends real deliveries to it by mistake.
+const isTestSystem = () => !(process.env.SHOPIFY_APP_URL ?? "").includes("-live.");
+
+export const meta: MetaFunction<typeof loader> = ({ data }) => [
+  { title: data?.test ? "TEST · Proof of delivery" : "Proof of delivery · Clearchoice" },
   { name: "robots", content: "noindex" },
   { name: "theme-color", content: "#e40046" },
   { name: "apple-mobile-web-app-capable", content: "yes" },
   { name: "mobile-web-app-capable", content: "yes" },
-  { name: "apple-mobile-web-app-title", content: "POD" },
-  { name: "application-name", content: "POD" },
+  { name: "apple-mobile-web-app-title", content: data?.test ? "POD TEST" : "POD" },
+  { name: "application-name", content: data?.test ? "POD TEST" : "POD" },
 ];
 
 // Home screen icon (white delivery van on Clearchoice red) and app name "POD" when drivers use
@@ -26,7 +29,7 @@ export const links: LinksFunction = () => [
   { rel: "manifest", href: "/pod-app/manifest.webmanifest" },
 ];
 
-export const loader = ({ request }: LoaderFunctionArgs) => ({ configured: podConfigured(), signedIn: isDriver(request) });
+export const loader = ({ request }: LoaderFunctionArgs) => ({ configured: podConfigured(), signedIn: isDriver(request), test: isTestSystem() });
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
@@ -72,17 +75,25 @@ async function shrink(file: File): Promise<Blob> {
 type Found = { invoiceNumber: string | null; invoiceStatus: string | null; salesOrderNumber: string | null; customerName: string | null; deliveryName: string | null; portal: boolean; previous: number };
 type Photo = { blob: Blob; url: string };
 
+function TestBar() {
+  return (
+    <div style={{ background: "#111", color: "#fff", textAlign: "center", padding: "10px 12px", fontWeight: 700, fontSize: 15, letterSpacing: ".02em" }}>
+      <span style={{ color: RED }}>TEST SYSTEM</span> – not for real deliveries. Drivers use clearchoice-b2b-live.onrender.com/pod
+    </div>
+  );
+}
+
 export default function PodPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
 
   if (!data.configured) {
-    return <div style={page}><div style={box}><h1 style={{ color: RED, fontSize: 22, marginTop: 0 }}>Proof of delivery</h1><p>This page isn't set up yet. Please ask the Clearchoice office.</p></div></div>;
+    return <div style={page}>{data.test && <TestBar />}<div style={box}><h1 style={{ color: RED, fontSize: 22, marginTop: 0 }}>Proof of delivery</h1><p>This page isn't set up yet. Please ask the Clearchoice office.</p></div></div>;
   }
   if (!data.signedIn) {
     return (
-      <div style={page}>
+      <div style={page}>{data.test && <TestBar />}
         <div style={box}>
           <h1 style={{ color: RED, fontSize: 24, marginTop: 0 }}>Proof of delivery</h1>
           <p style={{ fontSize: 16 }}>Clearchoice drivers: enter the driver PIN. This phone stays signed in for 30 days.</p>
@@ -98,10 +109,10 @@ export default function PodPage() {
       </div>
     );
   }
-  return <Driver />;
+  return <Driver test={data.test} />;
 }
 
-function Driver() {
+function Driver({ test }: { test: boolean }) {
   const [name, setName] = useState("");
   const [docket, setDocket] = useState("");
   const [found, setFound] = useState<Found | null>(null);
@@ -197,7 +208,7 @@ function Driver() {
   }
 
   return (
-    <div style={page}>
+    <div style={page}>{test && <TestBar />}
       <div style={box}>
         <h1 style={{ color: RED, fontSize: 24, margin: "0 0 4px" }}>Proof of delivery</h1>
         {done ? (
