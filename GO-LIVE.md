@@ -105,6 +105,7 @@ Then one friendly customer, once the internal tests pass.
 - [ ] Company Management: budgets, site managers, request a site, shopping lists, orders (status updates), feedback.
 - [ ] POD: a driver phone on `https://clearchoice-b2b-live.onrender.com/pod` (live PIN) → a test delivery → email + "Delivered" in My orders.
 - [ ] Phone check of all of the above.
+  1 Dec: internal test company **ZZTEST** (Clearchoice Test Co, 10% discount, admin kgs@) imported; test login tim@ (Ordering only) moved from Assetlink. First test order within budget with PO TEST-001: placed and in live Unleashed as Parked under ZZTEST; shopping list created as an Ordering-only user. Request a new site tested (request email, site added in Unleashed, Update sites now, site-ready email).
 
 ## 9. Go live
 - [ ] Publish the **"Trade portal setup"** theme.
