@@ -1,16 +1,16 @@
-// "Add PO number" for "PO REQUIRED" orders (rules in src/orders/addPo.ts). Updates the portal record, the
-// Shopify draft order and, when it's safe (still Parked and untouched in Unleashed), the Unleashed sales
-// order's Customer Reference. Otherwise Clearchoice staff are emailed to enter it in Unleashed.
+// "Add PO number" for "PO REQUIRED" orders (rules in src/orders/addPo.ts). Updates the portal record (and the
+// stored payload, so an unsent order carries it) and the Shopify draft order. Orders already in Unleashed:
+// Clearchoice staff are emailed to enter it as the Customer Reference (Unleashed's API can't edit them).
 import prisma from "./db.server";
 import { emailer } from "./orders.server";
-import { unleashed, updateDraftPo } from "./po-summary.server";
-import { PoError, cleanPo, mayAddPo, safeToResend } from "../src/orders/addPo.ts";
+import { updateDraftPo } from "./po-summary.server";
+import { PoError, cleanPo, mayAddPo } from "../src/orders/addPo.ts";
 import { poAddedEmail } from "../src/email/templates.ts";
 import type { BuyerContext } from "../src/b2b/buyer.ts";
 
 export { PoError };
 
-type SoBody = { OrderStatus?: string | null; DeliveryName?: string | null; CustomerRef?: string | null; SalesOrderLines?: { Product?: { ProductCode?: string | null } | null; OrderQuantity?: number | null; UnitPrice?: number | null }[] | null };
+type SoBody = { CustomerRef?: string | null };
 
 export async function addPoToOrder(shop: string, buyer: BuyerContext, isAdmin: boolean, orderId: string, rawPo: unknown) {
   const po = cleanPo(rawPo);
@@ -24,7 +24,10 @@ export async function addPoToOrder(shop: string, buyer: BuyerContext, isAdmin: b
   const newPayload = payload ? { ...payload, CustomerRef: po } : null;
 
   // 1. Portal record (and the stored payload, so a retry or a later send carries the PO).
-  await prisma.tradeOrder.update({ where: { id: order.id }, data: { poNumber: po, ...(newPayload ? { payload: newPayload as object } : {}) } });
+  await prisma.tradeOrder.update({
+    where: { id: order.id },
+    data: { poNumber: po, ...(newPayload ? { payload: newPayload as object } : {}), ...(order.status === "sent" ? { poGivenAt: new Date() } : {}) },
+  });
   // 2. Shopify draft order.
   await updateDraftPo(shop, order.draftOrderId, po, order.draftOrderName);
 
@@ -32,25 +35,9 @@ export async function addPoToOrder(shop: string, buyer: BuyerContext, isAdmin: b
   if (order.status !== "sent") {
     return { message: order.status === "awaiting-approval" ? "PO number added. It goes to Clearchoice with the order once it's approved." : "PO number added. It goes to Clearchoice with the order." };
   }
-  let reason = "";
-  try {
-    const client = unleashed();
-    const r = await client.get<{ Items?: SoBody[] } & SoBody>(`/SalesOrders/${order.id}`);
-    const current = r.Items ? r.Items[0] ?? null : r;
-    if (payload && newPayload && safeToResend(payload, current)) {
-      await client.post(`/SalesOrders/${order.id}`, newPayload);
-      console.log(`[po] ${order.unleashedOrderNumber ?? order.id}: PO ${po} set in Unleashed (by ${by})`);
-      return { message: `PO number added. It's on order ${order.unleashedOrderNumber ?? ""} at Clearchoice too.`.replace("  ", " ") };
-    }
-    reason = !current ? "the order wasn't found in Unleashed." : (current.OrderStatus ?? "").toLowerCase() !== "parked" ? `the order is already ${current.OrderStatus} in Unleashed.` : "the order has been changed in Unleashed since it was sent.";
-    if (current && (current.OrderStatus ?? "").toLowerCase() === "parked") {
-      const show = (b: SoBody | null) => JSON.stringify({ DeliveryName: b?.DeliveryName, lines: (b?.SalesOrderLines ?? []).map((l) => [l.Product?.ProductCode, l.OrderQuantity, l.UnitPrice]) });
-      console.warn(`[po] ${order.unleashedOrderNumber ?? order.id}: Unleashed differs from what was sent. sent=${show(payload)} now=${show(current)}`);
-    }
-  } catch (e) {
-    console.error(`[po] couldn't update ${order.unleashedOrderNumber ?? order.id} in Unleashed: ${(e as Error).message}`);
-    reason = "the portal couldn't update Unleashed automatically.";
-  }
+  // Unleashed's API can't change a sales order once it exists ("…already exists. … update is not supported",
+  // tested 1 Dec 2026), so staff enter the PO as the Customer Reference in Unleashed.
+  const reason = "Unleashed doesn't allow the portal to change an existing sales order.";
   const staff = process.env.STAFF_EMAIL;
   const so = order.unleashedOrderNumber ?? order.id;
   if (staff) {
@@ -62,5 +49,5 @@ export async function addPoToOrder(shop: string, buyer: BuyerContext, isAdmin: b
   } else {
     console.warn(`[po] ${so}: PO ${po} not set in Unleashed (${reason}); no STAFF_EMAIL to tell`);
   }
-  return { message: "PO number added. Clearchoice has been sent it to update your order." };
+  return { message: "PO number added. Clearchoice has been sent it to put on your order." };
 }

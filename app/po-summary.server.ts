@@ -34,10 +34,11 @@ export async function updateDraftPo(shop: string, draftId: string | null, po: st
 /** The orders still waiting for a PO (checked against Unleashed). */
 export async function openPoRequired(): Promise<PoRequiredRow[]> {
   const since = new Date(Date.now() - 180 * 86_400_000);
+  // Still "PO REQUIRED" in the portal, or the buyer gave the PO in the portal but staff haven't entered it in Unleashed yet.
   const candidates = (await prisma.tradeOrder.findMany({
     where: { status: { in: COMMITTED }, createdAt: { gte: since } },
     orderBy: { createdAt: "asc" },
-  })).filter((o) => needsPo(o.poNumber));
+  })).filter((o) => needsPo(o.poNumber) || (o.poGivenAt && o.status === "sent"));
   if (!candidates.length) return [];
   const client = unleashed();
   const rows: PoRequiredRow[] = [];
@@ -50,8 +51,10 @@ export async function openPoRequired(): Promise<PoRequiredRow[]> {
         const ref = (so?.CustomerRef ?? "").trim();
         if (ref && !needsPo(ref)) {
           // PO entered in Unleashed: record it in the portal (reports) and on the Shopify draft order.
-          await prisma.tradeOrder.update({ where: { id: o.id }, data: { poNumber: ref } });
-          await updateDraftPo(o.shop, o.draftOrderId, ref, o.draftOrderName);
+          if (ref !== o.poNumber || o.poGivenAt) {
+            await prisma.tradeOrder.update({ where: { id: o.id }, data: { poNumber: ref, poGivenAt: null } });
+            if (ref !== o.poNumber) await updateDraftPo(o.shop, o.draftOrderId, ref, o.draftOrderName);
+          }
           continue;
         }
       } catch (e) {
@@ -68,6 +71,7 @@ export async function openPoRequired(): Promise<PoRequiredRow[]> {
       buyerName: o.buyerName,
       buyerEmail: o.buyerEmail,
       poNumber: o.poNumber,
+      givenPo: o.poGivenAt && !needsPo(o.poNumber) ? o.poNumber : null,
       goodsExGst: Number(o.goodsExGst.toString()),
     });
   }

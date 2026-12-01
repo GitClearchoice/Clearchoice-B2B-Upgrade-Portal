@@ -129,6 +129,9 @@ model TradeOrder {
   unleashedStatusAt    DateTime? // when it last changed
   statusCheckedAt      DateTime?
   statusNotified       String? // the status the buyer was last emailed about
+  /// When the buyer/admin added the PO in the portal for an order already in Unleashed (staff still have to
+  /// enter it there; the daily PO summary keeps listing it until Unleashed has it).
+  poGivenAt            DateTime?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

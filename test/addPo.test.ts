@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PoError, cleanPo, mayAddPo, safeToResend } from "../src/orders/addPo.ts";
+import { PoError, cleanPo, mayAddPo } from "../src/orders/addPo.ts";
 
 test("PO numbers: real ones only", () => {
   assert.equal(cleanPo("  4500  123 "), "4500 123");
@@ -16,17 +16,6 @@ test("who may add the PO: the buyer who ordered, or the admin; only while it's P
   assert.ok(!mayAddPo(o, { customerId: "gid://shopify/Customer/9", isAdmin: false }), "another site manager");
   assert.ok(!mayAddPo({ ...o, poNumber: "4500" }, { customerId: "gid://shopify/Customer/1", isAdmin: true }), "already has a PO");
   assert.ok(!mayAddPo({ ...o, status: "rejected" }, { customerId: "gid://shopify/Customer/1", isAdmin: true }));
-});
-
-test("re-send to Unleashed only when the order is untouched and Parked", () => {
-  const lines = [{ Product: { ProductCode: "1-CT-0026" }, OrderQuantity: 1, UnitPrice: 55.85 }, { Product: { ProductCode: "8-BN-0014" }, OrderQuantity: 2, UnitPrice: 42.79 }];
-  const sent = { DeliveryName: "Head Office Hilton", SalesOrderLines: lines };
-  assert.ok(safeToResend(sent, { OrderStatus: "Parked", DeliveryName: "Head Office Hilton", SalesOrderLines: [...lines].reverse() }));
-  assert.ok(!safeToResend(sent, { OrderStatus: "Placed", DeliveryName: "Head Office Hilton", SalesOrderLines: lines }), "no longer Parked");
-  assert.ok(!safeToResend(sent, { OrderStatus: "Parked", DeliveryName: "Head Office Hilton", SalesOrderLines: [lines[0]!] }), "a line was removed");
-  assert.ok(!safeToResend(sent, { OrderStatus: "Parked", DeliveryName: "Head Office Hilton", SalesOrderLines: [lines[0]!, { ...lines[1]!, OrderQuantity: 3 }] }), "quantity changed");
-  assert.ok(!safeToResend(sent, { OrderStatus: "Parked", DeliveryName: "Other site", SalesOrderLines: lines }), "delivery changed");
-  assert.ok(!safeToResend(sent, null));
 });
 
 import { orderReceivedEmail } from "../src/email/templates.ts";
