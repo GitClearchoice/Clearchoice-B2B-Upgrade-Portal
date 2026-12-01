@@ -110,9 +110,10 @@ Then one friendly customer, once the internal tests pass.
   1 Dec: no-PO order (PO REQUIRED) ✓; Add PO number later (My orders + email button, staff email, PO summary keeps it until Unleashed has it) ✓; over budget → approval email to kgs@ → approved with a change and PO added ✓.
   1 Dec: decline ✓ (email to buyer). Staff emails go to STAFF_EMAIL = service@clearchoiceproducts.com on live (the sender address): change it in Render if another inbox is the one the team watches.
   1 Dec: "We don't use purchase orders" ✓ (NO PO REQUIRED – name).
-  1 Dec: POD on live ✓ (Parked portal order found by Guid, email sent, My orders shows Delivered). Drivers must use **clearchoice-b2b-live.onrender.com/pod** (the dev page now says TEST SYSTEM / POD TEST). Still to do: retail order check, then delete the ZZTEST test orders in Unleashed.
+  1 Dec: POD on live ✓ (Parked portal order found by Guid, email sent, My orders shows Delivered). Drivers must use **clearchoice-b2b-live.onrender.com/pod** (the dev page now says TEST SYSTEM / POD TEST). Retail order check ✓ (imports via the Unleashed Shopify app as before; no trade order imported twice). Step 8 complete; delete the ZZTEST test orders in Unleashed.
 
 ## 9. Go live
+Rollback if needed: Themes → publish the previous live theme again (trade buyers then see the old site; trade data stays). The checkout & accounts configuration with the portal is already published (1 Dec) and only shows to logged-in trade customers.
 - [ ] Publish the **"Trade portal setup"** theme.
 - [ ] Budgets: set by staff (app → Site budgets) or by each head-office admin.
 - [ ] Tell trade customers: login link, how to order, PO options, Company Management.
