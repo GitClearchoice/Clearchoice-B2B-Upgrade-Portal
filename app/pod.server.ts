@@ -35,10 +35,12 @@ export interface Docket {
  */
 async function findSalesOrder(client: ReturnType<typeof unleashed>, orderNumber: string): Promise<USo | undefined> {
   const mine = await prisma.tradeOrder.findFirst({ where: { unleashedOrderNumber: orderNumber }, select: { id: true } });
+  console.log(`[pod] looking up ${orderNumber}: ${mine ? `portal order ${mine.id}` : "not a portal order"}`);
   if (mine) {
     try {
       const r = await client.get<{ Items?: USo[] } & USo>(`/SalesOrders/${mine.id}`);
       const o = r.Items ? r.Items[0] : r;
+      console.log(`[pod] ${orderNumber}: by Guid → ${o ? `${o.OrderNumber} (${(o as { OrderStatus?: string }).OrderStatus ?? "?"})` : "nothing"}`);
       if (o && (o.OrderNumber ?? "").toUpperCase() === orderNumber) return o;
     } catch (e) {
       console.warn(`[pod] ${orderNumber}: couldn't read it by Guid: ${(e as Error).message}`);
@@ -47,7 +49,9 @@ async function findSalesOrder(client: ReturnType<typeof unleashed>, orderNumber:
   // One status per extra search (no commas: Unleashed signs the query string, and some characters break it).
   const search = async (extra: Record<string, string>) => {
     try {
-      return ((await client.get<{ Items?: USo[] }>("/SalesOrders/1", { orderNumber, ...extra })).Items ?? []).find((o) => (o.OrderNumber ?? "").toUpperCase() === orderNumber);
+      const items = (await client.get<{ Items?: USo[] }>("/SalesOrders/1", { orderNumber, ...extra })).Items ?? [];
+      console.log(`[pod] ${orderNumber}: search ${JSON.stringify(extra)} → ${items.length} result(s)${items.length ? `: ${items.slice(0, 3).map((o) => o.OrderNumber).join(", ")}` : ""}`);
+      return items.find((o) => (o.OrderNumber ?? "").toUpperCase() === orderNumber);
     } catch (e) {
       console.warn(`[pod] ${orderNumber}: search ${JSON.stringify(extra)} failed: ${(e as Error).message}`);
       return undefined;
