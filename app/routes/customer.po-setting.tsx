@@ -4,7 +4,7 @@ import { handleCustomer } from "../customer-auth.server";
 import { graphqlFor, orderDeps } from "../orders.server";
 import { setPoNotRequired } from "../po-setting.server";
 import { BUYER_QUERY, BuyerError, buyerContext, type BuyerQueryData } from "../../src/b2b/buyer.ts";
-import { findApprover } from "../../src/orders/placeOrder.ts";
+import { isHeadOfficeAdmin } from "../../src/orders/placeOrder.ts";
 
 // Backend for the customer account extension "Purchase orders" (Profile → company → Payment details).
 // GET:  { trade, companyName, notRequired, isAdmin }
@@ -25,8 +25,7 @@ async function context(request: Request) {
 }
 
 async function isAdminOf(shopify: ReturnType<typeof graphqlFor>, companyId: string, email: string | null) {
-  const approver = await findApprover(orderDeps(shopify), companyId);
-  return !!approver && !approver.isStaff && !!email && approver.email.toLowerCase() === email.toLowerCase();
+  return isHeadOfficeAdmin(orderDeps(shopify), companyId, email);
 }
 
 export const loader = ({ request }: LoaderFunctionArgs) => handleCustomer(request, "po-setting", () => poLoader(request));

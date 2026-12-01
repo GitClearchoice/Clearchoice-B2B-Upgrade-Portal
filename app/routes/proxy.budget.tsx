@@ -2,7 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import { budgetRepo } from "../budget.server";
 import { graphqlFor, orderDeps } from "../orders.server";
-import { findApprover } from "../../src/orders/placeOrder.ts";
+import { isHeadOfficeAdmin } from "../../src/orders/placeOrder.ts";
 import { BUYER_QUERY, BuyerError, buyerContext, type BuyerQueryData } from "../../src/b2b/buyer.ts";
 import { budgetStatus, monthLabel } from "../../src/orders/budget.ts";
 
@@ -20,12 +20,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const { data } = (await res.json()) as { data: BuyerQueryData };
     const buyer = buyerContext(data, url.searchParams.get("location"));
     if (!buyer) return json({ trade: false });
-    const [s, approver] = await Promise.all([
+    // isAdmin: this buyer is one of the company's head-office admins (can change company settings in the cart).
+    const [s, isAdmin] = await Promise.all([
       budgetStatus(budgetRepo, session.shop, buyer.site.id, new Date()),
-      findApprover(orderDeps(graphqlFor(admin)), buyer.companyId),
+      isHeadOfficeAdmin(orderDeps(graphqlFor(admin)), buyer.companyId, buyer.email),
     ]);
-    // isAdmin: this buyer is the company's head-office admin (can change company settings in the cart).
-    const isAdmin = !!approver && !approver.isStaff && !!buyer.email && approver.email.toLowerCase() === buyer.email.toLowerCase();
     return json({ trade: true, site: buyer.site.name, monthLabel: monthLabel(s.month), isAdmin, ...s });
   } catch (e) {
     if (e instanceof BuyerError) return json({ error: e.message }, 400);

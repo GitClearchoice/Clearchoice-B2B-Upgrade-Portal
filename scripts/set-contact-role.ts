@@ -2,17 +2,21 @@
 //   npm run set-role:live -- --email theo@example.com --role admin            (dry run)
 //   npm run set-role:live -- --email theo@example.com --role admin --apply
 //   add --all-sites to give the role on every site of their company, not just the ones they have now.
-// --role admin = "Location admin", ordering = "Ordering only". Reads .env (dev) or .env.live (live).
+// --role admin = "Location admin", ordering = "Ordering only", headoffice = head-office admin (Location admin on
+// every site + same powers as the main admin: budgets, approvals, site managers). Reads .env (dev) or .env.live (live).
+//   npm run set-role:live -- --email theo@example.com --role headoffice --apply
 import { ShopifyAdmin } from "../src/shopify/client.ts";
 
 const args = process.argv.slice(2);
 const arg = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 const email = (arg("email") ?? "").trim().toLowerCase();
-const role = arg("role");
+const roleArg = arg("role");
+const headOffice = roleArg === "headoffice";
+const role = headOffice ? "admin" : roleArg;
 const apply = args.includes("--apply");
-const allSites = args.includes("--all-sites");
+const allSites = args.includes("--all-sites") || headOffice;
 if (!email || (role !== "admin" && role !== "ordering")) {
-  console.log('Usage: npm run set-role:live -- --email person@company.com --role admin|ordering [--all-sites] [--apply]');
+  console.log('Usage: npm run set-role:live -- --email person@company.com --role admin|ordering|headoffice [--all-sites] [--apply]');
   process.exit(1);
 }
 
@@ -106,3 +110,22 @@ for (let i = 0; i < toAssign.length; i += 50) {
   console.log(`  ${Math.min(i + 50, toAssign.length)} of ${toAssign.length} done`);
 }
 console.log(`Done: ${customer.displayName} is now ${target.name} on ${sites.size} site(s).`);
+
+// Head-office admin list (company metafield b2b.head_office_admins). Any other role takes them off it.
+const ho: { company: { extra: { value: string } | null } } = await admin.graphql(
+  `#graphql
+  query HeadOffice($id: ID!) { company(id: $id) { extra: metafield(namespace: "b2b", key: "head_office_admins") { value } } }`,
+  { id: profile.company.id },
+);
+let list: string[] = [];
+try { list = JSON.parse(ho.company.extra?.value ?? "[]"); } catch { list = []; }
+const next = headOffice ? [...new Set([...list, profile.id])] : list.filter((x) => x !== profile.id);
+if (next.length !== list.length) {
+  const r: { metafieldsSet: { userErrors: UserError[] } } = await admin.graphql(
+    `#graphql
+    mutation HeadOfficeSave($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
+    { m: [{ ownerId: profile.company.id, namespace: "b2b", key: "head_office_admins", type: "json", value: JSON.stringify(next) }] },
+  );
+  if (r.metafieldsSet.userErrors.length) throw new Error(r.metafieldsSet.userErrors.map((e) => e.message).join("; "));
+  console.log(headOffice ? `${customer.displayName} is now a head-office admin of ${profile.company.name}.` : `${customer.displayName} is no longer a head-office admin.`);
+}

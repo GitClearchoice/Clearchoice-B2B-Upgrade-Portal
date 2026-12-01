@@ -3,7 +3,7 @@
 import { authenticate, unauthenticated } from "./shopify.server";
 import { graphqlFor, orderDeps } from "./orders.server";
 import { BUYER_QUERY, BuyerError, buyerContext, type BuyerContext, type BuyerQueryData } from "../src/b2b/buyer.ts";
-import { findApprover, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
+import { isHeadOfficeAdmin, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
 
 export interface CustomerContext {
   cors: (r: Response) => Response;
@@ -39,8 +39,7 @@ export async function customerContext(request: Request): Promise<CustomerContext
   }
   let isAdmin = false;
   if (buyer) {
-    const approver = await findApprover(orderDeps(shopify), buyer.companyId);
-    isAdmin = !!approver && !approver.isStaff && !!buyer.email && approver.email.toLowerCase() === buyer.email.toLowerCase();
+    isAdmin = await isHeadOfficeAdmin(orderDeps(shopify), buyer.companyId, buyer.email);
   }
   return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin };
 }

@@ -7,7 +7,7 @@ import { emailer, graphqlFor, orderDeps } from "./orders.server";
 import { unleashed } from "./po-summary.server";
 import { unauthenticated } from "./shopify.server";
 import { podPdf } from "./pod-pdf.server";
-import { findApprover, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
+import { findApprovers, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
 import { PodError, checkPhotos, parseDocketNumber, podLinkSig, uniqueEmails } from "../src/pod/pod.ts";
 import { podEmail } from "../src/email/templates.ts";
 
@@ -167,8 +167,8 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
     if (d.tradeOrder) {
       const { admin } = await unauthenticated.admin(shop);
       const shopify = graphqlFor(admin);
-      const [managers, approver] = await Promise.all([siteManagerEmails(shopify, d.tradeOrder.locationId), findApprover(orderDeps(shopify), d.tradeOrder.companyId)]);
-      to = uniqueEmails([...managers, approver && !approver.isStaff ? approver.email : null]);
+      const [managers, admins] = await Promise.all([siteManagerEmails(shopify, d.tradeOrder.locationId), findApprovers(orderDeps(shopify), d.tradeOrder.companyId)]);
+      to = uniqueEmails([...managers, ...admins.map((a) => a.email)]);
     } else if (d.customerCode) {
       const r = await unleashed().get<{ Items?: { CustomerCode?: string; Email?: string | null }[] }>("/Customers/1", { customerCode: d.customerCode });
       to = uniqueEmails([(r.Items ?? []).find((c) => c.CustomerCode === d.customerCode)?.Email]);

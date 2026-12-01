@@ -15,7 +15,7 @@ async function teamApi(method, body) {
   return data;
 }
 
-const roleLabel = (r) => (r === 'admin' ? 'Location admin' : 'Ordering only');
+const roleLabel = (r) => (r === 'headoffice' ? 'Head-office admin' : r === 'admin' ? 'Location admin' : 'Ordering only');
 
 export function SiteManagers({ tabs }) {
   const [data, setData] = useState(null);
@@ -62,7 +62,8 @@ export function SiteManagers({ tabs }) {
           <s-stack direction="block" gap="base">
             <s-text color="subdued">
               Give site managers access to the sites they look after. "Ordering only" can order for those sites; "Location admin" can also
-              manage them. They log in with their email address and see your trade prices.
+              manage them. A "Head-office admin" has every site and the same powers as you: budgets, approving over-budget
+              orders, site managers and company settings. They log in with their email address and see your trade prices.
             </s-text>
             {editing ? (
               <PersonForm
@@ -98,7 +99,7 @@ function Person({ person: p, disabled, onEdit, onDone, onError }) {
     catch (e) { onError(e.message); }
     finally { setBusy(false); }
   }
-  const siteText = p.isYou
+  const siteText = p.isYou || p.role === 'headoffice'
     ? 'All sites'
     : p.sites.length
       ? `${p.sites.length} site${p.sites.length === 1 ? '' : 's'}: ${p.sites.slice(0, 4).map((s) => s.name).join(', ')}${p.sites.length > 4 ? ` and ${p.sites.length - 4} more` : ''}`
@@ -109,7 +110,7 @@ function Person({ person: p, disabled, onEdit, onDone, onError }) {
         <s-stack direction="block" gap="small-200">
           <s-text type="strong">{p.name}{p.isYou ? ' (you)' : ''}</s-text>
           {p.email && <s-text color="subdued">{p.email}</s-text>}
-          <s-text>{p.isYou ? 'Head-office admin' : p.isMainContact ? 'Main contact (managed by Clearchoice)' : roleLabel(p.role)} · {siteText}</s-text>
+          <s-text>{p.isMainAdmin ? 'Head-office admin (main)' : p.isMainContact ? 'Main contact (managed by Clearchoice)' : roleLabel(p.role)} · {siteText}</s-text>
         </s-stack>
         {/* Small links stacked on the right (like the site cards), so long site lists can't push them off a phone screen. */}
         {!p.locked && !confirm && (
@@ -183,7 +184,14 @@ function PersonForm({ mode, person, sites, onCancel, onDone, onError }) {
         <s-select label="Access" value={role} onChange={(e) => setRole(e.currentTarget.value)}>
           <s-option value="ordering">Ordering only: can order for these sites</s-option>
           <s-option value="admin">Location admin: can order and manage these sites</s-option>
+          <s-option value="headoffice">Head-office admin: every site, budgets, approvals and settings</s-option>
         </s-select>
+        {role === 'headoffice' ? (
+          <s-stack direction="inline" gap="base">
+            <s-button variant="primary" loading={busy} onClick={save}>{mode === 'add' ? 'Add and email them' : 'Save changes'}</s-button>
+            <s-button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</s-button>
+          </s-stack>
+        ) : (<>
         <s-text type="strong">Sites ({chosen.size} chosen)</s-text>
         {sites.length > 8 && <s-text-field label="Search sites" value={search} onInput={(e) => setSearch(e.currentTarget.value)} />}
         {/* Select all / Clear, then (after a gap) Save and Cancel, so they're reachable above a long site list. */}
@@ -204,6 +212,7 @@ function PersonForm({ mode, person, sites, onCancel, onDone, onError }) {
           {matches.length > SHOW_SITES && <s-text color="subdued">Showing {SHOW_SITES} of {matches.length}. Search to find others.</s-text>}
           {!matches.length && <s-text color="subdued">No sites match your search.</s-text>}
         </s-stack>
+        </>)}
       </s-stack>
     </s-box>
   );

@@ -30,3 +30,19 @@ test("order email: 'Add your PO number' only when sent without a PO; subject nev
   assert.equal(withPo.subject, "Order received: PO 4500123 for Hilton");
   assert.doesNotMatch(withPo.html, /Add your PO number/);
 });
+
+import { approvalToken, readApprovalToken, verifyApprovalToken } from "../src/orders/approvalToken.ts";
+
+test("approval links: old style still valid; per-admin links say whose they are and can't be altered", () => {
+  const now = Date.parse("2026-12-01T00:00:00Z");
+  const old = approvalToken("o1", "s3cret", 30, now);
+  assert.equal(verifyApprovalToken("o1", old, "s3cret", now), "ok");
+  assert.deepEqual(readApprovalToken("o1", old, "s3cret", now), { status: "ok", who: null });
+  const mine = approvalToken("o1", "s3cret", 30, now, "Jo@Example.com");
+  assert.deepEqual(readApprovalToken("o1", mine, "s3cret", now), { status: "ok", who: "jo@example.com" });
+  const [exp, , sig] = mine.split(".");
+  const forged = `${exp}.${Buffer.from("boss@example.com").toString("base64url")}.${sig}`;
+  assert.equal(readApprovalToken("o1", forged, "s3cret", now).status, "invalid", "can't swap in someone else");
+  assert.equal(readApprovalToken("o2", mine, "s3cret", now).status, "invalid", "other order");
+  assert.equal(readApprovalToken("o1", mine, "s3cret", now + 31 * 86_400_000).status, "expired");
+});

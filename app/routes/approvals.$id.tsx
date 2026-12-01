@@ -2,9 +2,9 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { unauthenticated } from "../shopify.server";
 import { graphqlFor, orderDeps, orderRepo } from "../orders.server";
-import { verifyApprovalToken } from "../../src/orders/approvalToken.ts";
+import { readApprovalToken } from "../../src/orders/approvalToken.ts";
 import { decideOrder, reviseOrder, type Revision } from "../../src/orders/approval.ts";
-import { OrderError } from "../../src/orders/placeOrder.ts";
+import { OrderError, findApprovers } from "../../src/orders/placeOrder.ts";
 import { needsPo } from "../../src/email/templates.ts";
 import { monthLabel, sydneyMonth } from "../../src/orders/budget.ts";
 
@@ -15,11 +15,11 @@ export const meta: MetaFunction = () => [{ title: "Order approval · Clearchoice
 
 async function load(id: string, token: string) {
   const secret = process.env.SHOPIFY_API_SECRET ?? "";
-  const check = verifyApprovalToken(id, token, secret);
-  if (check !== "ok") return { error: check === "expired" ? "This approval link has expired. Please contact Clearchoice." : "This approval link isn't valid." } as const;
+  const check = readApprovalToken(id, token, secret);
+  if (check.status !== "ok") return { error: check.status === "expired" ? "This approval link has expired. Please contact Clearchoice." : "This approval link isn't valid." } as const;
   const order = await orderRepo.get(id);
   if (!order) return { error: "This order can't be found." } as const;
-  return { order } as const;
+  return { order, who: check.who } as const;
 }
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
@@ -77,7 +77,13 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
       const { changes } = await reviseOrder(deps, r.order, rev);
       return { updated: changes.length ? `Order updated: ${changes.join("; ")}. Approve it when you're ready.` : "Nothing changed." };
     }
-    const result = await decideOrder(deps, r.order.id, intent as "approve" | "reject", String(form.get("reason") ?? ""), intent === "approve" ? rev : undefined);
+    // Which head-office admin is deciding (links sent to several admins carry their email).
+    let by: { name: string; email: string } | null = null;
+    if (r.who) {
+      const admins = await findApprovers(deps, r.order.companyId);
+      by = admins.find((a) => a.email.toLowerCase() === r.who!.toLowerCase()) ?? { name: r.who, email: r.who };
+    }
+    const result = await decideOrder(deps, r.order.id, intent as "approve" | "reject", String(form.get("reason") ?? ""), intent === "approve" ? rev : undefined, by);
     if (!result.changed) return { done: `This order was already ${describe(result.order.status)}.` };
     if (intent === "reject") return { done: "Declined. The buyer has been emailed." };
     return {

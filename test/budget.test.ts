@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { MemoryStore } from "../src/sync/store.ts";
 import type { BuyerContext } from "../src/b2b/buyer.ts";
 import { budgetStatus, needsApproval, sydneyMonth, sydneyMonthRange, type BudgetRepo } from "../src/orders/budget.ts";
-import { approvalToken, verifyApprovalToken } from "../src/orders/approvalToken.ts";
+import { approvalToken, readApprovalToken, verifyApprovalToken } from "../src/orders/approvalToken.ts";
 import { decideOrder, reviseOrder } from "../src/orders/approval.ts";
 import { UnleashedError } from "../src/unleashed/client.ts";
 import type { EmailMessage } from "../src/email/postmark.ts";
 import {
   clearSettingsCache,
+  isHeadOfficeAdmin,
   OrderError,
   placeTradeOrder,
   type OrderDeps,
@@ -108,6 +109,7 @@ let posts: any[];
 let tags: { add: string[]; remove: string[] };
 let drafts: any[];
 let adminMetafield: string | null;
+let extraAdmins: string | null;
 let staffEmail: string | null;
 let unleashedFails: number;
 const now = new Date("2026-11-27T01:00:00Z");
@@ -129,11 +131,16 @@ function deps(): OrderDeps {
         } as T;
       }
       if (query.includes("TradeDraft")) return { draftOrderCreate: { draftOrder: { id: "gid://shopify/DraftOrder/55", name: "#D55" }, userErrors: [] } } as T;
-      if (query.includes("BudgetApproverContact")) {
-        return { node: vars.id === "gid://shopify/CompanyContact/1" ? { customer: { displayName: "Hannah Head", defaultEmailAddress: { emailAddress: "hannah@assetlink.example" } } } : null } as T;
+      if (query.includes("HeadOfficeAdmins")) {
+        const people: Record<string, [string, string]> = {
+          "gid://shopify/CompanyContact/1": ["Hannah Head", "hannah@assetlink.example"],
+          "gid://shopify/CompanyContact/2": ["Omar Office", "omar@assetlink.example"],
+          "gid://shopify/CompanyContact/5": ["Pat Buyer", "pat@example.com"],
+        };
+        return { nodes: vars.ids.map((id: string) => (people[id] ? { id, customer: { displayName: people[id]![0], defaultEmailAddress: { emailAddress: people[id]![1] } } } : null)) } as T;
       }
       if (query.includes("BudgetApprover")) {
-        return { company: { admin: adminMetafield ? { value: adminMetafield } : null, mainContact: null } } as T;
+        return { company: { admin: adminMetafield ? { value: adminMetafield } : null, extra: extraAdmins ? { value: extraAdmins } : null, mainContact: null } } as T;
       }
       if (query.includes("ReviseDraft")) { drafts.push(vars); return { draftOrderUpdate: { userErrors: [] } } as T; }
       if (query.includes("UntagDraft")) { tags.remove.push(...vars.tags); return {} as T; }
@@ -169,6 +176,7 @@ beforeEach(async () => {
   tags = { add: [], remove: [] };
   drafts = [];
   adminMetafield = "gid://shopify/CompanyContact/1";
+  extraAdmins = null;
   staffEmail = "orders@clearchoice.example";
   unleashedFails = 0;
 });
@@ -214,6 +222,33 @@ test("over budget: held for the head-office admin; nothing sent; emails to admin
   assert.equal(verifyApprovalToken(r.orderId, link[2]!, "s3cret"), "ok");
   assert.equal(toBuyer!.to, "pat@example.com");
   assert.match(toBuyer!.subject, /Waiting for approval/);
+});
+
+test("several head-office admins: each gets their own link; whoever decides is recorded", async () => {
+  extraAdmins = JSON.stringify(["gid://shopify/CompanyContact/2", "junk"]);
+  budgets.budgets.set(`${SITE}|default`, 10);
+  emails = [];
+  const r = await order(5);
+  assert.equal(r.approverName, "Hannah Head or Omar Office");
+  const requests = emails.filter((e) => e.tag === "approval-request");
+  assert.deepEqual(requests.map((e) => e.to), ["hannah@assetlink.example", "omar@assetlink.example"]);
+  const token = /\?t=(\S+)/.exec(requests[1]!.text)![1]!;
+  assert.deepEqual(readApprovalToken(r.orderId, token, "s3cret"), { status: "ok", who: "omar@assetlink.example" });
+  assert.match(emails.find((e) => e.tag === "awaiting-approval")!.text, /Hannah Head or Omar Office/);
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, "OMAR@assetlink.example"), true);
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, "pat@example.com"), false);
+
+  emails = [];
+  const d = await decideOrder(deps(), r.orderId, "approve", null, undefined, { name: "Omar Office", email: "omar@assetlink.example" });
+  assert.equal(d.order.approverName, "Omar Office");
+  assert.match(emails[0]!.text, /approved by Omar Office/);
+});
+
+test("an extra head-office admin's own over-budget order isn't held", async () => {
+  extraAdmins = JSON.stringify(["gid://shopify/CompanyContact/5"]); // Pat, the buyer
+  budgets.budgets.set(`${SITE}|default`, 10);
+  const r = await order(5);
+  assert.equal(r.status, "sent");
 });
 
 test("a month's own budget overrides the default; awaiting orders don't use up budget", async () => {

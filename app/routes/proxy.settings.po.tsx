@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import { graphqlFor, orderDeps } from "../orders.server";
-import { findApprover } from "../../src/orders/placeOrder.ts";
+import { isHeadOfficeAdmin } from "../../src/orders/placeOrder.ts";
 import { setPoNotRequired } from "../po-setting.server";
 import { BUYER_QUERY, BuyerError, buyerContext, type BuyerQueryData } from "../../src/b2b/buyer.ts";
 
@@ -23,8 +23,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const buyer = buyerContext(data);
     if (!buyer) return json({ error: "Your account isn't set up for trade ordering" }, 403);
     // Only the company's head-office admin (the budget approver) can change it.
-    const approver = await findApprover(orderDeps(shopify), buyer.companyId);
-    if (!approver || approver.isStaff || !buyer.email || approver.email.toLowerCase() !== buyer.email.toLowerCase()) {
+    if (!(await isHeadOfficeAdmin(orderDeps(shopify), buyer.companyId, buyer.email))) {
       return json({ error: "Only your head-office admin can change this setting." }, 403);
     }
     await setPoNotRequired(shopify, buyer.companyId, body.notRequired === true, `${buyer.name}${buyer.email ? ` <${buyer.email}>` : ""} (cart)`);

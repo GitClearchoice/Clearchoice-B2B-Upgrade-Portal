@@ -3,7 +3,7 @@ import { authenticate } from "../shopify.server";
 import { graphqlFor, orderDeps } from "../orders.server";
 import { closeSiteForCustomer } from "../sites.server";
 import { BUYER_QUERY, BuyerError, buyerContext, type BuyerQueryData } from "../../src/b2b/buyer.ts";
-import { findApprover } from "../../src/orders/placeOrder.ts";
+import { isHeadOfficeAdmin } from "../../src/orders/placeOrder.ts";
 
 // POST https://<shop>/apps/b2b/sites/close  (JSON) { location, reason? }
 // The company's head-office admin closes a delivery site they no longer use: it's switched off at once
@@ -24,8 +24,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const buyer = buyerContext(data, String(body.location ?? ""));
     if (!buyer) return json({ error: "Your account isn't set up for trade ordering" }, 403);
     // Only the company's head-office admin (the budget approver) can close sites.
-    const approver = await findApprover(orderDeps(shopify), buyer.companyId);
-    if (!approver || approver.isStaff || !buyer.email || approver.email.toLowerCase() !== buyer.email.toLowerCase()) {
+    if (!(await isHeadOfficeAdmin(orderDeps(shopify), buyer.companyId, buyer.email))) {
       return json({ error: "Only your head-office admin can close a site. Please ask them, or contact Clearchoice." }, 403);
     }
     await closeSiteForCustomer(shopify, session.shop, {

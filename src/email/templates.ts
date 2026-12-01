@@ -226,7 +226,7 @@ ${rows.map((r) => `<tr><td style="${cell}"><b>${esc(r.unleashedOrderNumber ?? r.
 export function siteAccessEmail(p: { name: string; companyName: string; adminName: string; role: string; sites: string[]; loginUrl: string }): Email {
   const subject = `You can now order for ${p.companyName} in the Clearchoice trade portal`;
   const sitesText = p.sites.length > 6 ? `${p.sites.slice(0, 6).join(", ")} and ${p.sites.length - 6} more` : p.sites.join(", ");
-  const intro = `Hi ${p.name}, ${p.adminName} has given you ${p.role === "admin" ? "location admin" : "ordering"} access for ${p.companyName}: ${sitesText}.`;
+  const intro = `Hi ${p.name}, ${p.adminName} has given you ${p.role === "headoffice" ? "head-office admin" : p.role === "admin" ? "location admin" : "ordering"} access for ${p.companyName}: ${sitesText}.`;
   const how = `Log in with this email address at ${p.loginUrl} (we'll email you a one-time code). You'll see your trade prices and can place orders for your site${p.sites.length === 1 ? "" : "s"}.`;
   return {
     subject,

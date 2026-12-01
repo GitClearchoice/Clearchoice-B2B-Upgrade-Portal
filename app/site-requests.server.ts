@@ -5,7 +5,7 @@ import prisma from "./db.server";
 import { emailer } from "./orders.server";
 import { openSites, saveSiteBudgets } from "./customer-budgets.server";
 import { setSiteCode } from "./site-codes.server";
-import { contactNames, grantSiteAccess } from "./team.server";
+import { contactNames, grantSiteAccess, headOffice } from "./team.server";
 import { siteReadyEmail, siteRequestEmail } from "../src/email/templates.ts";
 import type { BuyerContext } from "../src/b2b/buyer.ts";
 import type { ShopifyGraphql } from "../src/orders/placeOrder.ts";
@@ -148,7 +148,10 @@ export async function completeSiteRequests(shop: string, shopify: ShopifyGraphql
           await saveSiteBudgets(shop, companyId, { id: site.locationId, name: site.name }, { default: amount }, `${r.requestedBy} (site request)`);
           applied.push(`Monthly budget: $${amount.toFixed(2)} ex GST`);
         }
-        const ids = Array.isArray(r.managerIds) ? (r.managerIds as string[]) : [];
+        const ho = await headOffice(shopify, companyId);
+        const managers = Array.isArray(r.managerIds) ? (r.managerIds as string[]) : [];
+        // Head-office admins look after every site, so they get the new one too.
+        const ids = [...new Set([...managers, ...ho.extra])];
         const granted = await grantSiteAccess(shopify, companyId, ids, site.locationId);
         if (granted.length) applied.push(`Site managers: ${granted.join(", ")}`);
         await prisma.siteRequest.update({ where: { id: r.id }, data: { status: "done", locationId: site.locationId, completedAt: new Date() } });

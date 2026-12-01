@@ -187,14 +187,32 @@ const TAGS_REMOVE = `#graphql
     tagsRemove(id: $id, tags: $tags) { userErrors { field message } }
   }`;
 
-// Head-office admin: company metafield b2b.budget_admin_contact (a CompanyContact GID), else the main contact.
+// Head-office admins: the main one (company metafield b2b.budget_admin_contact, a CompanyContact GID, else the
+// main contact) plus any extra ones (b2b.head_office_admins: JSON list of CompanyContact GIDs). All have the
+// same powers; over-budget orders go to all of them and the first to decide is recorded.
 const APPROVER = `#graphql
   query BudgetApprover($company: ID!) {
     company(id: $company) {
       admin: metafield(namespace: "b2b", key: "budget_admin_contact") { value }
+      extra: metafield(namespace: "b2b", key: "head_office_admins") { value }
       mainContact { customer { displayName defaultEmailAddress { emailAddress } } }
     }
   }`;
+
+const CONTACTS = `#graphql
+  query HeadOfficeAdmins($ids: [ID!]!) {
+    nodes(ids: $ids) { ... on CompanyContact { id customer { displayName defaultEmailAddress { emailAddress } } } }
+  }`;
+
+/** The extra head-office admins' CompanyContact GIDs from the metafield value. */
+export function parseHeadOfficeAdmins(value: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(value ?? "[]");
+    return Array.isArray(v) ? [...new Set(v.map(String).filter((x) => x.startsWith("gid://shopify/CompanyContact/")))] : [];
+  } catch {
+    return [];
+  }
+}
 
 const CONTACT = `#graphql
   query BudgetApproverContact($id: ID!) {
@@ -212,24 +230,51 @@ export interface Approver {
   isStaff?: boolean;
 }
 
-export async function findApprover(deps: OrderDeps, companyId: string): Promise<Approver | null> {
+/**
+ * Every head-office admin of the company (main one first; no duplicates). Empty when none has an email; then
+ * approvals go to Clearchoice staff (see findApprover).
+ */
+export async function findApprovers(deps: OrderDeps, companyId: string): Promise<Approver[]> {
   const asApprover = (c: ContactCustomer): Approver | null =>
     c?.defaultEmailAddress?.emailAddress ? { name: c.displayName, email: c.defaultEmailAddress.emailAddress } : null;
+  const out: Approver[] = [];
+  const add = (a: Approver | null) => {
+    if (a && !out.some((x) => x.email.toLowerCase() === a.email.toLowerCase())) out.push(a);
+  };
   try {
-    const r = await deps.shopify<{ company: { admin: { value: string } | null; mainContact: { customer: ContactCustomer } | null } | null }>(APPROVER, { company: companyId });
+    const r = await deps.shopify<{ company: { admin: { value: string } | null; extra: { value: string } | null; mainContact: { customer: ContactCustomer } | null } | null }>(APPROVER, { company: companyId });
     const adminId = r.company?.admin?.value?.trim();
-    if (adminId?.startsWith("gid://shopify/CompanyContact/")) {
-      const c = await deps.shopify<{ node: { customer: ContactCustomer } | null }>(CONTACT, { id: adminId });
-      const a = asApprover(c.node?.customer ?? null);
-      if (a) return a;
-    }
-    const main = asApprover(r.company?.mainContact?.customer ?? null);
-    if (main) return main;
+    const ids = [...(adminId?.startsWith("gid://shopify/CompanyContact/") ? [adminId] : []), ...parseHeadOfficeAdmins(r.company?.extra?.value)];
+    const nodes = ids.length ? (await deps.shopify<{ nodes: ({ id: string; customer: ContactCustomer } | null)[] }>(CONTACTS, { ids })).nodes : [];
+    const byId = new Map(nodes.filter((n): n is { id: string; customer: ContactCustomer } => !!n?.id).map((n) => [n.id, n.customer]));
+    if (adminId && byId.has(adminId)) add(asApprover(byId.get(adminId)!));
+    else add(asApprover(r.company?.mainContact?.customer ?? null));
+    for (const id of parseHeadOfficeAdmins(r.company?.extra?.value)) add(asApprover(byId.get(id) ?? null));
   } catch (e) {
-    (deps.log ?? (() => {}))(`Couldn't look up the budget admin for ${companyId}: ${(e as Error).message}`);
+    (deps.log ?? (() => {}))(`Couldn't look up the head-office admins for ${companyId}: ${(e as Error).message}`);
   }
+  return out;
+}
+
+/** The main head-office admin (or Clearchoice staff when the company has none). */
+export async function findApprover(deps: OrderDeps, companyId: string): Promise<Approver | null> {
+  const [main] = await findApprovers(deps, companyId);
+  if (main) return main;
   const staff = deps.notify?.staffEmail;
   return staff ? { name: "Clearchoice", email: staff, isStaff: true } : null;
+}
+
+/** Whether this email belongs to one of the company's head-office admins. */
+export async function isHeadOfficeAdmin(deps: OrderDeps, companyId: string, email: string | null | undefined): Promise<boolean> {
+  const e = (email ?? "").trim().toLowerCase();
+  if (!e) return false;
+  return (await findApprovers(deps, companyId)).some((a) => a.email.toLowerCase() === e);
+}
+
+/** "Jo Smith", "Jo Smith or Sam Lee", "Jo Smith, Sam Lee or Ann Chu". */
+export function approverNames(list: Approver[]): string {
+  const n = list.map((a) => a.name);
+  return n.length <= 1 ? n[0] ?? "" : `${n.slice(0, -1).join(", ")} or ${n[n.length - 1]}`;
 }
 
 interface SiteData {
@@ -309,12 +354,19 @@ export async function placeTradeOrder(deps: OrderDeps, input: PlaceOrderInput): 
   const createdAt = deps.now?.() ?? new Date();
   let budget: BudgetStatus | null = null;
   let approver: Approver | null = null;
+  let approvers: Approver[] = [];
   if (deps.budgets) {
     budget = await budgetStatus(deps.budgets, input.shop, loc.id, createdAt);
     if (needsApproval(budget, priced.goodsExGst)) {
-      approver = await findApprover(deps, input.buyer.companyId);
-      if (!approver) throw new OrderError("This order is over the site's monthly budget and needs approval, but no approver is set up. Please contact Clearchoice.");
-      if (input.buyer.email && approver.email.toLowerCase() === input.buyer.email.toLowerCase()) approver = null;
+      approvers = await findApprovers(deps, input.buyer.companyId);
+      if (!approvers.length) {
+        const staff = await findApprover(deps, input.buyer.companyId); // Clearchoice staff when the company has no admin
+        if (staff) approvers = [staff];
+      }
+      if (!approvers.length) throw new OrderError("This order is over the site's monthly budget and needs approval, but no approver is set up. Please contact Clearchoice.");
+      // A head-office admin's own orders don't wait for approval.
+      const me = (input.buyer.email ?? "").toLowerCase();
+      approver = me && approvers.some((a) => a.email.toLowerCase() === me) ? null : approvers[0]!;
     }
   }
 
@@ -414,12 +466,16 @@ export async function placeTradeOrder(deps: OrderDeps, input: PlaceOrderInput): 
     await deps.orders.update(rec.id, { draftOrderId: draft.id, draftOrderName: draft.name, payload, status: "awaiting-approval" });
     const waiting = { ...saved, status: "awaiting-approval" as const };
     const summary = summaryOf(waiting);
-    await sendEmail(deps, approver.email, approvalRequestEmail(summary, { month: budget.month, budget: budget.budget, committed: budget.committed }, approver.name, {
-      review: approvalUrl(deps, rec.id),
-    }), "approval-request", input.buyer.email ?? undefined);
-    if (input.buyer.email) await sendEmail(deps, input.buyer.email, awaitingApprovalEmail(summary, approver.name), "awaiting-approval");
-    log(`${draft.name} for ${customerCode} is over budget: sent to ${approver.email} for approval`);
-    return { ...resultOf(waiting), approverName: approver.name };
+    // Every head-office admin gets the request, each with their own link (records who decides).
+    for (const a of approvers) {
+      await sendEmail(deps, a.email, approvalRequestEmail(summary, { month: budget.month, budget: budget.budget, committed: budget.committed }, a.name, {
+        review: approvalUrl(deps, rec.id, a.email),
+      }), "approval-request", input.buyer.email ?? undefined);
+    }
+    const names = approverNames(approvers);
+    if (input.buyer.email) await sendEmail(deps, input.buyer.email, awaitingApprovalEmail(summary, names), "awaiting-approval");
+    log(`${draft.name} for ${customerCode} is over budget: sent to ${approvers.map((a) => a.email).join(", ")} for approval`);
+    return { ...resultOf(waiting), approverName: names };
   }
 
   await deps.orders.update(rec.id, { draftOrderId: draft.id, draftOrderName: draft.name, payload });
@@ -445,10 +501,10 @@ export function summaryOf(r: TradeOrderRecord): OrderSummary {
   };
 }
 
-export function approvalUrl(deps: OrderDeps, orderId: string): string {
+export function approvalUrl(deps: OrderDeps, orderId: string, who?: string | null): string {
   const n = deps.notify;
   if (!n) return "";
-  return `${n.appUrl.replace(/\/$/, "")}/approvals/${orderId}?t=${approvalToken(orderId, n.tokenSecret)}`;
+  return `${n.appUrl.replace(/\/$/, "")}/approvals/${orderId}?t=${approvalToken(orderId, n.tokenSecret, 30, Date.now(), who)}`;
 }
 
 /** Emails never stop an order: failures are logged. */

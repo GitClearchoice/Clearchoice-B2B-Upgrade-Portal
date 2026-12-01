@@ -22,7 +22,7 @@ export const action = ({ request }: ActionFunctionArgs) =>
     let b: { action?: string; firstName?: string; lastName?: string; email?: string; role?: string; sites?: string[]; contactId?: string };
     try { b = await request.json(); } catch { return c.cors(json({ error: "Bad request" }, 400)); }
     const actor = { name: c.buyer.name, email: c.buyer.email };
-    const role: TeamRole = b.role === "admin" ? "admin" : "ordering";
+    const role: TeamRole = b.role === "headoffice" ? "headoffice" : b.role === "admin" ? "admin" : "ordering";
     const sites = Array.isArray(b.sites) ? b.sites.map(String) : [];
     try {
       if (b.action === "add") {

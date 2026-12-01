@@ -103,11 +103,16 @@ export async function reviseOrder(deps: OrderDeps, rec: TradeOrderRecord, rev: R
   return { order: { ...rec, ...patch }, changes };
 }
 
-export async function decideOrder(deps: OrderDeps, orderId: string, decision: Decision, reason?: string | null, rev?: Revision): Promise<DecisionResult> {
+/** @param by the head-office admin deciding (from their approval link); recorded on the order. */
+export async function decideOrder(deps: OrderDeps, orderId: string, decision: Decision, reason?: string | null, rev?: Revision, by?: { name: string; email: string } | null): Promise<DecisionResult> {
   let rec = await deps.orders.get(orderId);
   if (!rec) throw new Error("Order not found");
   if (rec.status !== "awaiting-approval") return { order: rec, changed: false };
   const decidedAt = deps.now?.() ?? new Date();
+  if (by) {
+    await deps.orders.update(rec.id, { approverName: by.name, approverEmail: by.email });
+    rec = { ...rec, approverName: by.name, approverEmail: by.email };
+  }
   const who = rec.approverName ?? "Your head-office admin";
   const note = reason?.trim().slice(0, 500) || null;
 
