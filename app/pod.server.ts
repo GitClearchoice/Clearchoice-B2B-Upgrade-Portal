@@ -28,6 +28,34 @@ export interface Docket {
 }
 
 /** Finds the delivery in Unleashed (and the portal order, if it was one). */
+/**
+ * A sales order by number, in any status. Portal orders are fetched by their Guid (works for every status);
+ * otherwise Unleashed's list is searched, then searched again asking for every open/finished status, because
+ * a plain search can leave some out (e.g. Parked), as the invoice search leaves out Parked invoices.
+ */
+async function findSalesOrder(client: ReturnType<typeof unleashed>, orderNumber: string): Promise<USo | undefined> {
+  const mine = await prisma.tradeOrder.findFirst({ where: { unleashedOrderNumber: orderNumber }, select: { id: true } });
+  if (mine) {
+    try {
+      const r = await client.get<{ Items?: USo[] } & USo>(`/SalesOrders/${mine.id}`);
+      const o = r.Items ? r.Items[0] : r;
+      if (o && (o.OrderNumber ?? "").toUpperCase() === orderNumber) return o;
+    } catch (e) {
+      console.warn(`[pod] ${orderNumber}: couldn't read it by Guid: ${(e as Error).message}`);
+    }
+  }
+  // One status per extra search (no commas: Unleashed signs the query string, and some characters break it).
+  const search = async (extra: Record<string, string>) => {
+    try {
+      return ((await client.get<{ Items?: USo[] }>("/SalesOrders/1", { orderNumber, ...extra })).Items ?? []).find((o) => (o.OrderNumber ?? "").toUpperCase() === orderNumber);
+    } catch (e) {
+      console.warn(`[pod] ${orderNumber}: search ${JSON.stringify(extra)} failed: ${(e as Error).message}`);
+      return undefined;
+    }
+  };
+  return (await search({})) ?? (await search({ orderStatus: "Parked" })) ?? (await search({ orderStatus: "Backordered" }));
+}
+
 export async function lookupDocket(raw: unknown): Promise<Docket> {
   const d = parseDocketNumber(raw);
   const client = unleashed();
@@ -44,8 +72,7 @@ export async function lookupDocket(raw: unknown): Promise<Docket> {
     invoiceNumber = d.invoiceNumber;
     so = inv.OrderNumber ?? inv.SalesOrderNumber ?? d.orderNumber;
   } else {
-    const r = await client.get<{ Items?: USo[] }>("/SalesOrders/1", { orderNumber: d.orderNumber });
-    src = (r.Items ?? []).find((o) => (o.OrderNumber ?? "").toUpperCase() === d.orderNumber);
+    src = await findSalesOrder(client, d.orderNumber);
     if (!src) throw new PodError(`No invoice ${d.invoiceNumber} or sales order ${d.orderNumber} was found in Unleashed. Check the number on the docket.`);
     so = d.orderNumber;
   }
