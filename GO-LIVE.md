@@ -86,6 +86,7 @@ Theme editor on the **copy** (not the published theme):
 - [x] Checkout & accounts: a **copy** of the active configuration ("Copy of Clearchoice Products…", Draft) has the **Purchase orders** block on Profile; **publish that copy on go-live day**. Corner radius isn't offered on the live store's plan (Grow), so Shopify's own buttons on Company Management keep standard corners; everything we style stays capsule-shaped.
 - [x] **Content → Menus → Customer account main menu** → **Company Management** (link: Site budgets).
 - [x] Customer account **Profile**: **Purchase orders** block (on the configuration copy, see above).
+  1 Dec: **Company Management needed adding as a page in the configuration**: Settings → Checkout → active configuration → Edit → **Apps** icon (top-left, grid) → Clearchoice B2B Portal → **Site budgets → Add** → Save. A menu link alone shows "There's a problem loading this page" (Shopify doesn't serve the page). The configuration copy (Purchase orders block + Site budgets page) is now the **published** one; it only affects logged-in trade customers.
 
 ## 8. Test before anyone else sees it (1–2 hours)
 **Internal test company**, so test orders and emails never reach a real customer:
