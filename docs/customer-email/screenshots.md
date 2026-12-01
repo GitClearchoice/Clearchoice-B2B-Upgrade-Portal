@@ -32,3 +32,14 @@ library and replace each grey placeholder with an image block; paste the text se
 Also replace: `[LOGO URL]` (or insert your logo image), `[First name]`, `[the email we have for you]`,
 `[admin name]`, `[Your name]`. For a mass send, use the tool's merge fields for first name and email, and drop the
 admin-name line or say "your head-office admin".
+
+## The PDF guide (portal-guide.html)
+
+The same six screenshots also go into the customer guide. Save them in a folder **`screenshots`** next to
+`portal-guide.html`, named **1.png** to **6.png** (numbers as in the table above). Then:
+
+1. Open `portal-guide.html` in **Chrome** (the screenshots appear in place of the grey boxes).
+2. **Ctrl+P** → Destination **Save as PDF**, Paper **A4**, Margins **Default**, tick **Background graphics** → **Save**.
+3. Name it e.g. `Clearchoice-trade-portal-guide.pdf`. Attach it to the launch email, or put it on the website.
+
+`Clearchoice-trade-portal-guide.pdf` in this folder is the current version without screenshots (grey boxes).

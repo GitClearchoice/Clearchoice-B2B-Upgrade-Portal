@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clearchoice trade portal – customer guide</title>
+<!--
+  Customer guide to the trade portal, made for printing / saving as a PDF (A4).
+  Screenshots: save them next to this file as screenshots/1.png … screenshots/6.png (see screenshots.md);
+  a missing one shows a grey placeholder. To make the PDF: open this file in Chrome → Ctrl+P →
+  Destination "Save as PDF", Paper A4, Margins Default, tick "Background graphics" → Save.
+-->
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #222; font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { max-width: 180mm; margin: 0 auto; }
+  header { border-bottom: 3px solid #e40046; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+  header .brand { font-weight: bold; font-size: 13pt; }
+  header .brand small { display: block; font-weight: normal; font-size: 9pt; color: #666; }
+  h1 { color: #e40046; font-size: 22pt; line-height: 1.2; margin: 6px 0 8px; }
+  h2 { font-size: 14pt; margin: 18px 0 6px; padding-top: 4px; border-top: 1px solid #eee; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 10px 0 4px; break-after: avoid; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  .lead { font-size: 11.5pt; }
+  .box { border: 1px solid #e5e5e5; border-left: 4px solid #e40046; background: #fff7f9; padding: 8px 12px; border-radius: 6px; margin: 8px 0 10px; }
+  .steps { list-style: none; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; position: relative; padding: 3px 0 5px 34px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 999px; background: #e40046; color: #fff; font-weight: bold; font-size: 9.5pt; }
+  .shot { margin: 6px 0 10px; break-inside: avoid; }
+  .shot img { display: block; width: 100%; border: 1px solid #ddd; border-radius: 6px; }
+  .shot .ph { display: none; background: #eee; color: #777; font-size: 9pt; text-align: center; padding: 34px 10px; border-radius: 6px; }
+  .shot.missing img { display: none; }
+  .shot.missing .ph { display: block; }
+  .shot figcaption { font-size: 8.5pt; color: #777; margin-top: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 9.5pt; }
+  th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { background: #f6f6f6; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; background: #eee; font-size: 8.5pt; white-space: nowrap; }
+  .pill.red { background: #fde4ec; color: #b0003a; }
+  .pill.green { background: #e3f4e5; color: #1e6b2a; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .section { break-inside: avoid-page; }
+  footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 8.5pt; color: #666; }
+  .pb { break-before: page; }
+  @media screen { body { background: #f2f2f2; } .page { background: #fff; padding: 18mm 15mm; margin: 12px auto; box-shadow: 0 2px 12px rgba(0,0,0,.08); } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="brand">Clearchoice Products<small>Trade portal · customer guide</small></div>
+    <div style="font-size:9pt;color:#666">clearchoiceproducts.com</div>
+  </header>
+
+  <h1>Ordering online with your Clearchoice trade account</h1>
+  <p class="lead">Your trade account on <b>clearchoiceproducts.com</b> shows your own prices, your company's delivery sites and their budgets. Orders go straight to our team and are invoiced to your account on your usual terms: nothing is paid online.</p>
+
+  <div class="box"><b>Logging in:</b> go to clearchoiceproducts.com, click the account icon (top right) and enter your work email. We email you a 6-digit code: there's no password to remember. Use the email address Clearchoice has for you; if it doesn't work, call us on 02 9557 0111.</div>
+
+  <h2>How an order works, step by step</h2>
+  <ol class="steps">
+    <li><b>Log in</b> with your work email and the code we send you.</li>
+    <li><b>Choose the delivery site</b> in the cart under “Delivering to” (search if you look after many). Prices, the budget and shopping lists follow that site.</li>
+    <li><b>Fill your cart</b>: search or browse products, or add a whole <b>shopping list</b> in one click.</li>
+    <li><b>Check the site's budget</b> shown in the cart. Need approval first? <b>Download a quote</b> (PDF or CSV) for your purchasing system.</li>
+    <li><b>Enter your PO number</b> and any delivery note (phone number, delivery hours), then press <b>Place order</b>. No PO yet? Tick “I don't have a PO number yet” and add it later.</li>
+    <li><b>You receive an “Order received” email.</b> If the order takes the site over its monthly budget, it goes to your head-office admin to approve, change or decline first; you're emailed when they decide.</li>
+    <li><b>We pick and dispatch the order.</b> Follow it in <b>Company Management → My orders</b>; you're emailed when it's dispatched.</li>
+    <li><b>Delivered</b>: our driver photographs the delivery, the <b>proof of delivery</b> is emailed to your site's team and saved with the order.</li>
+    <li><b>Invoiced</b> to your account on your usual terms.</li>
+  </ol>
+  <p style="font-size:9.5pt;color:#555"><b>Tip:</b> set up a shopping list for each site's regular order once; next time steps 2 to 5 take under a minute.</p>
+
+  <h2 class="pb">Prices</h2>
+  <p>When you're logged in, every product shows <b>your trade price, ex GST</b> (with the inc GST price beside it), on product pages, in search results and in the cart. Where a product has <b>quantity breaks</b>, they're listed under the price and the one that applies to your quantity is highlighted.</p>
+  <figure class="shot"><img src="screenshots/1.png" alt="Product page with your trade price" onerror="this.parentNode.classList.add('missing')"><div class="ph">Screenshot 1: product page with “Your trade price” and quantity breaks</div><figcaption>A product page with your trade price and quantity breaks.</figcaption></figure>
+
+  <h2>The cart and placing an order</h2>
+  <ul>
+    <li><b>Delivering to</b>: the site the order goes to. Change it with “Change site”.</li>
+    <li><b>Budget</b>: this month's budget for the site, what's already been ordered, this order and what's left (goods only, ex GST and freight).</li>
+    <li><b>PO number</b>: required unless your company has told us you don't use purchase orders. If you don't have it yet, tick “I don't have a PO number yet” and enter your name; the order goes through and you add the PO later.</li>
+    <li><b>Delivery note</b>: anything the driver needs, such as a contact number or delivery hours.</li>
+    <li><b>Place order</b> sends the order to Clearchoice. You'll see the order number straight away and get an email.</li>
+  </ul>
+  <figure class="shot"><img src="screenshots/2.png" alt="Cart" onerror="this.parentNode.classList.add('missing')"><div class="ph">Screenshot 2: cart with “Delivering to”, the budget and Place order</div><figcaption>The cart: delivery site, budget, your trade prices and Place order.</figcaption></figure>
+
+  <h3>Quotes for your approval system</h3>
+  <p>Need a quote before you raise a PO? Under <b>Need a quote for your purchase order?</b> in the cart, choose <b>Download quote (PDF)</b> or <b>Quote lines (CSV)</b>. Quotes are valid for 30 days and work with approval tools such as ApprovalMax.</p>
+  <figure class="shot"><img src="screenshots/3.png" alt="Quote PDF" onerror="this.parentNode.classList.add('missing')"><div class="ph">Screenshot 3: the quote PDF</div><figcaption>A quote PDF.</figcaption></figure>
+
+  <h3>Adding a PO number later</h3>
+  <p>If you ordered without a PO, the “Order received” email has an <b>Add your PO number</b> button, or go to <b>Company Management → My orders</b> and press <b>Add PO number</b> on the order. The person who placed the order and your head-office admin can do this.</p>
+
+  <h2 class="pb">Shopping lists</h2>
+  <p>Shopping lists save the products a site orders regularly, with the usual quantity of each. They belong to the site and are shared by everyone who orders for it.</p>
+  <ul>
+    <li><b>Create</b> a list from any product (“Add to shopping list”), from the cart (“Save this cart as a new list”), or in <b>Company Management → Shopping lists</b>.</li>
+    <li><b>Order</b> from a list in the cart: <b>Add to cart</b> adds the whole list; change quantities before you place the order.</li>
+    <li><b>Edit, rename or delete</b> lists in the cart or in Company Management. Head-office admins can <b>copy</b> a list to other sites.</li>
+  </ul>
+  <figure class="shot"><img src="screenshots/4.png" alt="Shopping lists" onerror="this.parentNode.classList.add('missing')"><div class="ph">Screenshot 4: Shopping lists in the cart with “Add to cart”</div><figcaption>Shopping lists in the cart.</figcaption></figure>
+
+  <h2>Tracking orders and proof of delivery</h2>
+  <p><b>Company Management → My orders</b> lists every order for the sites you order for, newest first, with the products, the PO and who ordered. Filter by site or by date.</p>
+  <table>
+    <tr><th style="width:34%">Status</th><th>What it means</th></tr>
+    <tr><td><span class="pill">Waiting for approval</span></td><td>Over the site's budget; waiting for your head-office admin.</td></tr>
+    <tr><td><span class="pill red">Declined</span></td><td>Not approved by your admin (the reason is shown).</td></tr>
+    <tr><td><span class="pill">Received by Clearchoice</span></td><td>We have it.</td></tr>
+    <tr><td><span class="pill">Being processed</span> · <span class="pill">Backordered</span></td><td>Being picked, or waiting on stock.</td></tr>
+    <tr><td><span class="pill">Dispatched</span></td><td>On its way. You're emailed.</td></tr>
+    <tr><td><span class="pill green">Delivered</span></td><td>Delivered, with the driver's photos: the <b>Proof of delivery</b> link opens the PDF.</td></tr>
+    <tr><td><span class="pill red">Cancelled</span></td><td>Cancelled by Clearchoice. You're emailed.</td></tr>
+  </table>
+  <p style="font-size:9.5pt;color:#555">Order statuses update twice a day. Proof of delivery emails go to everyone who orders for the site and your head-office admin.</p>
+  <figure class="shot"><img src="screenshots/5.png" alt="My orders" onerror="this.parentNode.classList.add('missing')"><div class="ph">Screenshot 5: My orders with statuses and a Proof of delivery link</div><figcaption>My orders, with each order's status and its proof of delivery.</figcaption></figure>
+
+  <h2 class="pb">For head-office admins: Company Management</h2>
+  <p>Your company's head-office admin sees more in <b>Company Management</b> (in the account menu):</p>
+  <div class="two">
+    <div>
+      <h3>Site budgets</h3>
+      <ul>
+        <li>A <b>monthly budget</b> per site (goods ex GST), for every month or particular months.</li>
+        <li>Orders that would go over budget come to you by email to <b>approve, change or decline</b>.</li>
+        <li><b>Export / Import CSV</b> to set many budgets at once.</li>
+        <li><b>Year summary</b> and <b>order history</b> downloads for reporting.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Sites and people</h3>
+      <ul>
+        <li><b>Site managers</b>: give staff access to the sites they order for; remove access when they leave.</li>
+        <li><b>Request a new site</b>; we add it and email you when it's ready.</li>
+        <li><b>We no longer use this site</b> closes a site.</li>
+        <li><b>We don't use purchase orders</b> (Profile → Purchase orders) if your company doesn't use POs.</li>
+      </ul>
+    </div>
+  </div>
+  <figure class="shot"><img src="screenshots/6.png" alt="Company Management" onerror="this.parentNode.classList.add('missing')"><div class="ph">Screenshot 6: Company Management (Site budgets)</div><figcaption>Company Management for head-office admins.</figcaption></figure>
+
+  <h2>Help</h2>
+  <ul>
+    <li><b>Something not right, or an idea?</b> Use <b>Send feedback</b> on the Company Management page.</li>
+    <li><b>Call us</b> on 02 9557 0111 or email service@clearchoiceproducts.com.</li>
+    <li>Phone and email orders still work exactly as before.</li>
+  </ul>
+
+  <footer>Clearchoice Products Pty Ltd · ABN 64 086 032 135 · 1 Hilton Avenue, Sydenham NSW 2044 · 02 9557 0111 · service@clearchoiceproducts.com</footer>
+</div>
+</body>
+</html>
