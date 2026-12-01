@@ -43,7 +43,7 @@ export async function customerContext(request: Request): Promise<CustomerContext
   let isAdmin = false;
   let adminSites: string[] | null = null;
   if (buyer) {
-    const scope = await headOfficeScope(orderDeps(shopify), buyer.companyId, buyer.email);
+    const scope = await headOfficeScope(orderDeps(shopify), buyer.companyId, buyer.email, buyer.adminSiteIds);
     isAdmin = !!scope;
     adminSites = scope?.sites ?? null;
   }

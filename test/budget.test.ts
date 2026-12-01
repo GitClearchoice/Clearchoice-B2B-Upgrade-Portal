@@ -102,6 +102,7 @@ const buyer: BuyerContext = {
   poNotRequired: false,
   sites: [{ id: SITE, name: "Westpoint Blacktown", customerCode: "ASSETLINK" }],
   site: { id: SITE, name: "Westpoint Blacktown", customerCode: "ASSETLINK" },
+  adminSiteIds: [],
 };
 
 let store: MemoryStore;
@@ -113,6 +114,7 @@ let tags: { add: string[]; remove: string[] };
 let drafts: any[];
 let adminMetafield: string | null;
 let extraAdmins: string | null;
+let locationAdmins: Record<string, [string, string][]>;
 let staffEmail: string | null;
 let unleashedFails: number;
 const now = new Date("2026-11-27T01:00:00Z");
@@ -144,6 +146,14 @@ function deps(): OrderDeps {
       }
       if (query.includes("BudgetApprover")) {
         return { company: { admin: adminMetafield ? { value: adminMetafield } : null, extra: extraAdmins ? { value: extraAdmins } : null, mainContact: null } } as T;
+      }
+      if (query.includes("LocationAdmins")) {
+        return { companyLocation: { roleAssignments: { nodes: (locationAdmins[vars.id] ?? []).map(([name, email]) => ({ role: { name: "Location admin" }, companyContact: { id: `gid://shopify/CompanyContact/${name.length}`, customer: { displayName: name, defaultEmailAddress: { emailAddress: email } } } })) } } } as T;
+      }
+      if (query.includes("ContactByEmail")) {
+        const email = /email:"([^"]+)"/.exec(vars.q)![1]!;
+        const sites = Object.entries(locationAdmins).filter(([, people]) => people.some(([, e]) => e === email)).map(([id]) => id);
+        return { customers: { nodes: sites.length ? [{ defaultEmailAddress: { emailAddress: email }, companyContactProfiles: [{ company: { id: buyer.companyId }, roleAssignments: { nodes: sites.map((id) => ({ role: { name: "Location admin" }, companyLocation: { id } })) } }] }] : [] } } as T;
       }
       if (query.includes("ReviseDraft")) { drafts.push(vars); return { draftOrderUpdate: { userErrors: [] } } as T; }
       if (query.includes("UntagDraft")) { tags.remove.push(...vars.tags); return {} as T; }
@@ -180,6 +190,7 @@ beforeEach(async () => {
   drafts = [];
   adminMetafield = "gid://shopify/CompanyContact/1";
   extraAdmins = null;
+  locationAdmins = {};
   staffEmail = "orders@clearchoice.example";
   unleashedFails = 0;
 });
@@ -266,6 +277,24 @@ test("head-office admins of only some sites: only their sites' approvals; no com
   emails = [];
   await order(5);
   assert.deepEqual(emails.filter((e) => e.tag === "approval-request").map((e) => e.to), ["hannah@assetlink.example", omar]);
+});
+
+test("a site's Location admins act as its head-office admins (approvals, own orders, scope)", async () => {
+  locationAdmins = { [SITE]: [["Lou Location", "lou@assetlink.example"]] };
+  budgets.budgets.set(`${SITE}|default`, 10);
+  emails = [];
+  const r = await order(5);
+  assert.equal(r.approverName, "Hannah Head or Lou Location");
+  assert.deepEqual(emails.filter((e) => e.tag === "approval-request").map((e) => e.to), ["hannah@assetlink.example", "lou@assetlink.example"]);
+  assert.deepEqual(await headOfficeScope(deps(), buyer.companyId, "lou@assetlink.example"), { sites: [SITE] });
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, "lou@assetlink.example", SITE), true);
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, "lou@assetlink.example"), false);
+  assert.equal(await headOfficeScope(deps(), buyer.companyId, "nobody@assetlink.example"), null);
+
+  // Pat (the buyer) is Location admin of the site: their own order isn't held.
+  locationAdmins = { [SITE]: [["Pat Buyer", "pat@example.com"]] };
+  const mine = await order(5);
+  assert.equal(mine.status, "sent");
 });
 
 test("head-office admin list: plain ids = all sites, objects = some sites; junk dropped", () => {

@@ -190,7 +190,8 @@ const TAGS_REMOVE = `#graphql
 // Head-office admins: the main one (company metafield b2b.budget_admin_contact, a CompanyContact GID, else the
 // main contact) plus any extra ones (b2b.head_office_admins, a JSON list; each entry is a CompanyContact GID,
 // meaning every site, or { "id": GID, "sites": [CompanyLocation GIDs] } for an admin who looks after only some
-// sites). Within their sites all have the same powers; an over-budget order goes to every admin of its site and
+// sites). Anyone who is "Location admin" of a site in Shopify is also a head-office admin of that site.
+// Within their sites all have the same powers; an over-budget order goes to every admin of its site and
 // the first to decide is recorded. Company-wide settings are for all-sites admins only.
 const APPROVER = `#graphql
   query BudgetApprover($company: ID!) {
@@ -205,6 +206,42 @@ const CONTACTS = `#graphql
   query HeadOfficeAdmins($ids: [ID!]!) {
     nodes(ids: $ids) { ... on CompanyContact { id customer { displayName defaultEmailAddress { emailAddress } } } }
   }`;
+
+const LOCATION_ADMINS = `#graphql
+  query LocationAdmins($id: ID!) {
+    companyLocation(id: $id) {
+      roleAssignments(first: 100) {
+        nodes { role { name } companyContact { id customer { displayName defaultEmailAddress { emailAddress } } } }
+      }
+    }
+  }`;
+
+const CONTACT_BY_EMAIL = `#graphql
+  query ContactByEmail($q: String!) {
+    customers(first: 5, query: $q) {
+      nodes {
+        defaultEmailAddress { emailAddress }
+        companyContactProfiles { company { id } roleAssignments(first: 250) { nodes { role { name } companyLocation { id } } } }
+      }
+    }
+  }`;
+
+/** The sites where this person is "Location admin" (looked up by email). */
+export async function locationAdminSites(deps: OrderDeps, companyId: string, email: string): Promise<string[]> {
+  const e = email.trim().toLowerCase();
+  if (!e) return [];
+  try {
+    const d = await deps.shopify<{ customers: { nodes: { defaultEmailAddress: { emailAddress: string } | null; companyContactProfiles: { company: { id: string }; roleAssignments: { nodes: { role: { name: string } | null; companyLocation: { id: string } | null }[] } }[] }[] } }>(
+      CONTACT_BY_EMAIL, { q: `email:"${e.replace(/"/g, "")}"` },
+    );
+    const c = d.customers.nodes.find((n) => n.defaultEmailAddress?.emailAddress?.toLowerCase() === e);
+    const profile = c?.companyContactProfiles.find((p) => p.company.id === companyId);
+    return [...new Set((profile?.roleAssignments.nodes ?? []).filter((n) => n.companyLocation && /admin/i.test(n.role?.name ?? "")).map((n) => n.companyLocation!.id))];
+  } catch (err) {
+    (deps.log ?? (() => {}))(`Couldn't look up ${e}'s sites: ${(err as Error).message}`);
+    return [];
+  }
+}
 
 /** One extra head-office admin: sites = null for every site (including new ones). */
 export interface HeadOfficeEntry { id: string; sites: string[] | null }
@@ -244,6 +281,8 @@ export interface Approver {
   contactId?: string;
   /** The sites they look after; null = every site. */
   sites?: string[] | null;
+  /** Head-office admin of this site because they're its "Location admin". */
+  isLocationAdmin?: boolean;
   /** The company's main head-office admin. */
   isMain?: boolean;
   /** True when no head-office admin was found and the request goes to Clearchoice staff. */
@@ -280,7 +319,21 @@ export async function findApprovers(deps: OrderDeps, companyId: string, siteId?:
   } catch (e) {
     (deps.log ?? (() => {}))(`Couldn't look up the head-office admins for ${companyId}: ${(e as Error).message}`);
   }
-  return siteId ? out.filter((a) => !a.sites || a.sites.includes(siteId)) : out;
+  if (!siteId) return out;
+  const forSite = out.filter((a) => !a.sites || a.sites.includes(siteId));
+  // The site's Location admins.
+  try {
+    const d = await deps.shopify<{ companyLocation: { roleAssignments: { nodes: { role: { name: string } | null; companyContact: { id: string; customer: ContactCustomer } | null }[] } } | null }>(LOCATION_ADMINS, { id: siteId });
+    for (const n of d.companyLocation?.roleAssignments.nodes ?? []) {
+      const c = n.companyContact?.customer;
+      const email = c?.defaultEmailAddress?.emailAddress;
+      if (!c || !email || !/admin/i.test(n.role?.name ?? "") || forSite.some((a) => a.email.toLowerCase() === email.toLowerCase())) continue;
+      forSite.push({ name: c.displayName, email, contactId: n.companyContact!.id, sites: [siteId], isLocationAdmin: true });
+    }
+  } catch (e) {
+    (deps.log ?? (() => {}))(`Couldn't look up the Location admins of ${siteId}: ${(e as Error).message}`);
+  }
+  return forSite;
 }
 
 /** The main head-office admin (or Clearchoice staff when the company has none). */
@@ -293,21 +346,24 @@ export async function findApprover(deps: OrderDeps, companyId: string): Promise<
 
 /**
  * Whether this email belongs to a head-office admin: null if not, else the sites they look after
- * ({ sites: null } = every site).
+ * ({ sites: null } = every site). Includes the sites where they're "Location admin"
+ * (`locationAdmin`: those sites if already known, else looked up).
  */
-export async function headOfficeScope(deps: OrderDeps, companyId: string, email: string | null | undefined): Promise<{ sites: string[] | null } | null> {
+export async function headOfficeScope(deps: OrderDeps, companyId: string, email: string | null | undefined, locationAdmin?: string[]): Promise<{ sites: string[] | null } | null> {
   const e = (email ?? "").trim().toLowerCase();
   if (!e) return null;
   const me = (await findApprovers(deps, companyId)).find((a) => a.email.toLowerCase() === e);
-  return me ? { sites: me.sites ?? null } : null;
+  if (me && !me.sites) return { sites: null };
+  const sites = [...new Set([...(me?.sites ?? []), ...(locationAdmin ?? (await locationAdminSites(deps, companyId, e)))])];
+  return me || sites.length ? { sites } : null;
 }
 
 /**
  * Whether this email belongs to a head-office admin: of the given site, or (without a site) one who looks after
  * every site, i.e. may change company-wide settings.
  */
-export async function isHeadOfficeAdmin(deps: OrderDeps, companyId: string, email: string | null | undefined, siteId?: string | null): Promise<boolean> {
-  const scope = await headOfficeScope(deps, companyId, email);
+export async function isHeadOfficeAdmin(deps: OrderDeps, companyId: string, email: string | null | undefined, siteId?: string | null, locationAdmin?: string[]): Promise<boolean> {
+  const scope = await headOfficeScope(deps, companyId, email, siteId ? locationAdmin : []);
   if (!scope) return false;
   return !scope.sites || (!!siteId && scope.sites.includes(siteId));
 }

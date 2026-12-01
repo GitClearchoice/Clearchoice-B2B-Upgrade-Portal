@@ -18,6 +18,7 @@ export const BUYER_QUERY = `#graphql
         }
         roleAssignments(first: 250) {
           nodes {
+            role { name }
             companyLocation {
               id
               name
@@ -39,7 +40,7 @@ export interface BuyerQueryData {
       id: string;
       company: { id: string; name: string; code: { value: string } | null; noPo?: { value: string } | null };
       roleAssignments: {
-        nodes: { companyLocation: { id: string; name: string; code: { value: string } | null; closed?: { value: string } | null } | null }[];
+        nodes: { role?: { name: string } | null; companyLocation: { id: string; name: string; code: { value: string } | null; closed?: { value: string } | null } | null }[];
       };
     }[];
   } | null;
@@ -63,6 +64,8 @@ export interface BuyerContext {
   poNotRequired: boolean;
   sites: BuyerSite[];
   site: BuyerSite;
+  /** Open sites where they're "Location admin" (head-office admin powers for those sites). */
+  adminSiteIds: string[];
 }
 
 export class BuyerError extends Error {}
@@ -81,6 +84,7 @@ export function buyerContext(data: BuyerQueryData, locationId?: string | null): 
   const companyCode = profile.company.code?.value?.trim() || null;
   const seen = new Set<string>();
   const sites: BuyerSite[] = [];
+  const adminSiteIds: string[] = [];
   for (const n of profile.roleAssignments.nodes) {
     const loc = n.companyLocation;
     if (!loc || seen.has(loc.id)) continue;
@@ -89,6 +93,7 @@ export function buyerContext(data: BuyerQueryData, locationId?: string | null): 
     const customerCode = loc.code?.value?.trim() || companyCode;
     if (!customerCode) continue; // not linked to Unleashed: can't price or order
     sites.push({ id: loc.id, name: loc.name, customerCode });
+    if (/admin/i.test(n.role?.name ?? "")) adminSiteIds.push(loc.id);
   }
   if (sites.length === 0) {
     throw new BuyerError(`${profile.company.name} has no open sites linked to an Unleashed customer`);
@@ -112,6 +117,7 @@ export function buyerContext(data: BuyerQueryData, locationId?: string | null): 
     poNotRequired: profile.company.noPo?.value === "true",
     sites,
     site,
+    adminSiteIds,
   };
 }
 

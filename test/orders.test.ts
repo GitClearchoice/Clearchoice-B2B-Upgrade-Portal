@@ -46,6 +46,7 @@ const buyer: BuyerContext = {
   poNotRequired: false,
   sites: [{ id: "gid://shopify/CompanyLocation/7", name: "Westpoint Blacktown", customerCode: "ASSETLINK" }],
   site: { id: "gid://shopify/CompanyLocation/7", name: "Westpoint Blacktown", customerCode: "ASSETLINK" },
+  adminSiteIds: [],
 };
 
 let store: MemoryStore;

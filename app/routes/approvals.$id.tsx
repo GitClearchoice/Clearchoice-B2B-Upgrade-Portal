@@ -80,7 +80,7 @@ export const action = async ({ params, request }: ActionFunctionArgs) => {
     // Which head-office admin is deciding (links sent to several admins carry their email).
     let by: { name: string; email: string } | null = null;
     if (r.who) {
-      const admins = await findApprovers(deps, r.order.companyId);
+      const admins = await findApprovers(deps, r.order.companyId, r.order.locationId);
       by = admins.find((a) => a.email.toLowerCase() === r.who!.toLowerCase()) ?? { name: r.who, email: r.who };
     }
     const result = await decideOrder(deps, r.order.id, intent as "approve" | "reject", String(form.get("reason") ?? ""), intent === "approve" ? rev : undefined, by);

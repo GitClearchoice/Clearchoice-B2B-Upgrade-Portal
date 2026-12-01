@@ -63,7 +63,7 @@ export function SiteManagers({ tabs }) {
           <s-stack direction="block" gap="base">
             <s-text color="subdued">
               Give site managers access to the sites they look after. "Ordering only" can order for those sites; "Location admin" can also
-              manage them. A "Head-office admin" has the same powers as you for their sites: budgets, approving over-budget
+              manage them: budgets, reports, approving over-budget orders and site managers for those sites. A "Head-office admin" has the same powers as you for their sites: budgets, approving over-budget
               orders and site managers. Give them all sites, or only the ones they look after (for example half of
               your sites); only an all-sites head-office admin can change company settings. They log in with their email address and see your trade prices.
             </s-text>
@@ -189,7 +189,7 @@ function PersonForm({ mode, person, sites, allSitesAdmin, onCancel, onDone, onEr
         )}
         <s-select label="Access" value={role} onChange={(e) => setRole(e.currentTarget.value)}>
           <s-option value="ordering">Ordering only: can order for these sites</s-option>
-          <s-option value="admin">Location admin: can order and manage these sites</s-option>
+          <s-option value="admin">Location admin: order, budgets, reports and approvals for these sites</s-option>
           <s-option value="headoffice">Head-office admin: budgets, approvals and site managers for their sites</s-option>
         </s-select>
         {role === 'headoffice' && allSitesAdmin && (
