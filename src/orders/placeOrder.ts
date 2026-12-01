@@ -423,7 +423,8 @@ export async function placeTradeOrder(deps: OrderDeps, input: PlaceOrderInput): 
   await deps.orders.update(rec.id, { draftOrderId: draft.id, draftOrderName: draft.name, payload });
   const sent = await sendToUnleashed(deps, saved);
   // "sent" or "failed" (retrying): either way the order is received.
-  if (input.buyer.email) await sendEmail(deps, input.buyer.email, orderReceivedEmail(summaryOf(sent)), "order-received");
+  // Link for adding the PO later: the store's /account redirects to the customer account (Company Management → My orders).
+  if (input.buyer.email) await sendEmail(deps, input.buyer.email, orderReceivedEmail(summaryOf(sent), { accountUrl: `https://${sent.shop}/account` }), "order-received");
   return resultOf(sent);
 }
 

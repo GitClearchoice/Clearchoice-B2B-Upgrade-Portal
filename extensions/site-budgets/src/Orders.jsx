@@ -98,7 +98,7 @@ export function MyOrders({ tabs, heading = 'My orders' }) {
               {filters.from || filters.to ? ` ${filters.from && filters.to ? `from ${date(filters.from)} to ${date(filters.to)}` : filters.from ? `from ${date(filters.from)}` : `up to ${date(filters.to)}`}` : ''}
             </s-text>
             {!orders.length && !loading && <s-text color="subdued">No orders yet{filters.site || filters.from || filters.to ? ' for this selection' : ''}.</s-text>}
-            {orders.map((o) => <OrderCard key={o.id} o={o} />)}
+            {orders.map((o) => <OrderCard key={o.id} o={o} onPo={(id, po) => setOrders((prev) => prev.map((x) => (x.id === id ? { ...x, po, canAddPo: false } : x)))} />)}
             {more && (
               <s-stack direction="inline" gap="base">
                 <s-button variant="secondary" loading={loading} onClick={() => load(filters, data.page + 1)}>Show more orders</s-button>
@@ -124,8 +124,38 @@ const STATUS_ICON = {
   Declined: 'x-circle',
 };
 
-function OrderCard({ o }) {
+async function addPo(orderId, po) {
+  const { token, appUrl } = await appSession();
+  const res = await fetch(`${appUrl}/customer/orders`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ action: 'po', orderId, po }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'The PO number couldn\'t be saved. Please try again.');
+  return data;
+}
+
+function OrderCard({ o, onPo }) {
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [po, setPo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState({ tone: '', text: '' });
+  async function savePo() {
+    if (!po.trim()) { setMsg({ tone: 'critical', text: 'Enter the PO number.' }); return; }
+    setBusy(true);
+    try {
+      const r = await addPo(o.id, po.trim());
+      setMsg({ tone: 'success', text: r.message });
+      setAdding(false);
+      onPo(o.id, po.trim());
+    } catch (e) {
+      setMsg({ tone: 'critical', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <s-box padding="base" border="base" borderRadius="base">
       <s-stack direction="block" gap="small-200">
@@ -137,6 +167,21 @@ function OrderCard({ o }) {
           <s-badge tone={o.tone === 'critical' ? 'critical' : 'neutral'} icon={STATUS_ICON[o.status] || 'order'}>{o.status}</s-badge>
         </s-grid>
         <s-text color="subdued">{[o.so || o.reference, poLabel(o.po), o.buyer].filter(Boolean).join(' · ')}</s-text>
+        {o.canAddPo && !adding && (
+          <s-stack direction="inline" gap="base">
+            <s-button variant="primary" onClick={() => { setAdding(true); setMsg({ tone: '', text: '' }); }}>Add PO number</s-button>
+          </s-stack>
+        )}
+        {adding && (
+          <s-stack direction="block" gap="small-200">
+            <s-text-field label="PO number" value={po} maxLength={80} onInput={(e) => setPo(e.currentTarget.value)} />
+            <s-stack direction="inline" gap="base">
+              <s-button variant="primary" loading={busy} onClick={savePo}>Save PO number</s-button>
+              <s-button variant="secondary" disabled={busy} onClick={() => setAdding(false)}>Cancel</s-button>
+            </s-stack>
+          </s-stack>
+        )}
+        {msg.text && <s-banner tone={msg.tone}>{msg.text}</s-banner>}
         {o.status !== 'Waiting for approval' && o.statusAt !== o.placed && <s-text color="subdued">{o.status} {date(o.statusAt)}</s-text>}
         {o.decision && <s-text color="subdued">Declined by {o.decision.by || 'your head-office admin'}{o.decision.note ? `: ${o.decision.note}` : ''}</s-text>}
         {(o.pods || []).map((p, i) => (

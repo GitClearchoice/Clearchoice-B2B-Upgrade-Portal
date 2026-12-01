@@ -16,7 +16,7 @@ export function unleashed() {
   return new UnleashedClient({ apiId, apiKey, baseUrl: process.env.UNLEASHED_BASE_URL, clientType: process.env.UNLEASHED_CLIENT_TYPE });
 }
 
-async function updateDraftPo(shop: string, draftId: string | null, po: string, name: string | null) {
+export async function updateDraftPo(shop: string, draftId: string | null, po: string, name: string | null) {
   if (!draftId) return;
   try {
     const { admin } = await unauthenticated.admin(shop);

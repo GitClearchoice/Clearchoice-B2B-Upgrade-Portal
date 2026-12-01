@@ -1,8 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { customerContext, handleCustomer, json } from "../customer-auth.server";
 import { openSites } from "../customer-budgets.server";
 import { podsForOrders } from "../pod.server";
+import { PoError, addPoToOrder } from "../order-po.server";
+import { mayAddPo } from "../../src/orders/addPo.ts";
 import { orderStatusView } from "../../src/orders/orderStatus.ts";
 import { parseDateRange } from "../../src/orders/budget.ts";
 
@@ -68,10 +70,28 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
           status: st.label,
           tone: st.tone,
           statusAt: (st.label === "Delivered" && delivered ? delivered : o.unleashedStatusAt ?? o.decidedAt ?? o.createdAt).toISOString(),
+          canAddPo: mayAddPo(o, { customerId: b.customerId, isAdmin: c.isAdmin }),
           decision: o.status === "rejected" ? { by: o.approverName, note: o.decisionNote } : null,
           pods: podList,
           lines: (o.lines as unknown as Line[]).map((l) => ({ sku: l.sku, title: l.title ?? l.sku, quantity: l.quantity, unitExGst: l.unitExGst, lineExGst: l.lineExGst })),
         };
       }),
     }));
+  });
+
+// POST { action: "po", orderId, po }: add the PO number to a "PO REQUIRED" order (the buyer who placed it, or the admin).
+export const action = ({ request }: ActionFunctionArgs) =>
+  handleCustomer(request, "orders", async () => {
+    const c = await customerContext(request);
+    if (!c.buyer) return c.cors(json({ error: "Only trade accounts can do this." }, 403));
+    let body: { action?: string; orderId?: string; po?: string };
+    try { body = await request.json(); } catch { return c.cors(json({ error: "Bad request" }, 400)); }
+    if (body.action !== "po") return c.cors(json({ error: "Unknown action" }, 400));
+    try {
+      const r = await addPoToOrder(c.shop, c.buyer, c.isAdmin, String(body.orderId ?? ""), body.po);
+      return c.cors(json({ ok: true, ...r }));
+    } catch (e) {
+      if (e instanceof PoError) return c.cors(json({ error: e.message }, 400));
+      throw e;
+    }
   });

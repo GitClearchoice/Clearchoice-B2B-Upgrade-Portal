@@ -90,13 +90,21 @@ function budgetText(b: BudgetLine, orderExGst: number): string {
 
 export interface Email { subject: string; html: string; text: string }
 
-export function orderReceivedEmail(o: OrderSummary): Email {
-  const subject = `Order received: PO ${o.poNumber} for ${o.siteName}`;
+export function orderReceivedEmail(o: OrderSummary, opts: { accountUrl?: string | null } = {}): Email {
+  // "PO 4500123", but not "PO PO REQUIRED - …" / "PO NO PO REQUIRED - …".
+  const subject = `Order received: ${/^(NO )?PO (REQUIRED|TO FOLLOW)\b/i.test(o.poNumber.trim()) ? o.poNumber : `PO ${o.poNumber}`} for ${o.siteName}`;
   const intro = `Thanks ${o.buyerName}, we've received your order and it's on its way to our team.`;
+  // Sent without a PO: tell them how to add it later (Company Management → My orders → Add PO number).
+  const poLater = needsPo(o.poNumber)
+    ? {
+        html: `<p style="margin:16px 0 4px"><b>Got the PO number?</b> Add it to this order in your account: Company Management → My orders → <b>Add PO number</b>.</p>${opts.accountUrl ? `<p style="margin:12px 0 20px"><a href="${esc(opts.accountUrl)}" style="display:inline-block;padding:10px 22px;background:${BRAND};color:#fff;text-decoration:none;font-weight:bold;border-radius:999px">Add your PO number</a></p>` : ""}`,
+        text: `\n\nGot the PO number? Add it to this order in your account: Company Management → My orders → Add PO number.${opts.accountUrl ? `\n${opts.accountUrl}` : ""}`,
+      }
+    : { html: "", text: "" };
   return {
     subject,
-    html: layout("Order received", `<p>${esc(intro)}</p>${detailsHtml(o)}${linesHtml(o)}<p style="font-size:13px;color:#555">Prices are ex GST. Your order is charged to your account and invoiced on your usual terms.</p>`),
-    text: `${intro}\n\n${detailsText(o)}\n\n${linesText(o)}\n\nPrices are ex GST. Your order is charged to your account and invoiced on your usual terms.`,
+    html: layout("Order received", `<p>${esc(intro)}</p>${detailsHtml(o)}${poLater.html}${linesHtml(o)}<p style="font-size:13px;color:#555">Prices are ex GST. Your order is charged to your account and invoiced on your usual terms.</p>`),
+    text: `${intro}\n\n${detailsText(o)}${poLater.text}\n\n${linesText(o)}\n\nPrices are ex GST. Your order is charged to your account and invoiced on your usual terms.`,
   };
 }
 
@@ -359,5 +367,19 @@ export function podEmail(p: PodDetails): Email {
     subject,
     html: layout("Proof of delivery", `${p.staffNote ? `<p style="color:${BRAND}"><b>${esc(p.staffNote)}</b></p>` : ""}<p>${esc(intro)}</p>${table}${button}<p style="color:#777;font-size:13px">Something not right with this delivery? Reply to this email or call us on 02 9557 0111.</p>`),
     text: `${p.staffNote ? `${p.staffNote}\n\n` : ""}${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}${p.pdfUrl ? `\n\nDownload the proof of delivery (PDF): ${p.pdfUrl}` : ""}\n\nSomething not right with this delivery? Reply to this email or call us on 02 9557 0111.`,
+  };
+}
+
+/** To Clearchoice staff: a buyer added the PO number to a "PO REQUIRED" order that couldn't be updated in Unleashed automatically. */
+export function poAddedEmail(p: { companyName: string; siteName: string; unleashedOrderNumber: string | null; reference: string | null; po: string; addedBy: string; reason: string }): Email {
+  const so = p.unleashedOrderNumber ?? p.reference ?? "the order";
+  const subject = `PO number for ${so}: ${p.po} (${p.companyName})`;
+  const intro = `${p.addedBy} has added the PO number for ${so} (${p.companyName}, ${p.siteName}). Please enter it as the Customer Reference in Unleashed: ${p.reason}`;
+  const rows: [string, string][] = [["Order", so], ["PO number", p.po], ["Company", p.companyName], ["Site", p.siteName], ["Added by", p.addedBy]];
+  const table = `<table style="font-size:14px;margin:8px 0">${rows.map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#777;white-space:nowrap">${k}</td><td style="padding:3px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
+  return {
+    subject,
+    html: layout("PO number added", `<p>${esc(intro)}</p>${table}<p style="color:#777;font-size:13px">The portal and the Shopify draft order already show the PO.</p>`),
+    text: `${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nThe portal and the Shopify draft order already show the PO.`,
   };
 }
