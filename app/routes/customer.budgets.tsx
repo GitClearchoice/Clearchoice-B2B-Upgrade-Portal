@@ -29,7 +29,7 @@ async function budgetsLoader(request: Request) {
     throw e;
   });
   if ("rangeError" in view) return c.cors(json({ error: view.rangeError }, 400));
-  const siteRequests = await pendingSiteRequests(c.shop, c.buyer.companyId);
+  const siteRequests = await pendingSiteRequests(c.shop, c.buyer.companyId, view.sites.map((x) => x.name));
   return c.cors(json({ trade: true, isAdmin: true, company: c.buyer.companyName, ...view, siteRequests }));
 }
 

@@ -49,6 +49,11 @@ export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, b
   if (monthlyBudget != null && (!Number.isFinite(monthlyBudget) || monthlyBudget < 0)) throw new Error("The monthly budget must be an amount");
   const existing = await openSites(shop, shopify, buyer.companyId);
   if (existing.some((s) => matchesRequest(s.name, siteName))) throw new Error(`You already have a site called "${siteName}"`);
+  // One waiting request per site name (stops a double tap or a resubmitted form making two).
+  const waiting = await prisma.siteRequest.findMany({ where: { shop, companyId: buyer.companyId, status: "pending" }, select: { siteName: true } });
+  if (waiting.some((w) => matchesRequest(w.siteName, siteName) || matchesRequest(siteName, w.siteName))) {
+    throw new Error(`"${siteName}" has already been requested and is waiting for Clearchoice to add it`);
+  }
   const managerIds = Array.isArray(f.managerIds) ? f.managerIds.map(String).slice(0, 100) : [];
 
   const req = await prisma.siteRequest.create({
@@ -96,8 +101,17 @@ export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, b
   return req;
 }
 
-export async function pendingSiteRequests(shop: string, companyId: string) {
-  const rows = await prisma.siteRequest.findMany({ where: { shop, companyId, status: "pending" }, orderBy: { createdAt: "asc" } });
+/**
+ * Requests still waiting. A request whose site is already among the company's open sites (`siteNames`) is
+ * finished quietly here (e.g. a duplicate of one the site sync completed), so it doesn't linger on the page.
+ */
+export async function pendingSiteRequests(shop: string, companyId: string, siteNames: string[] = []) {
+  const all = await prisma.siteRequest.findMany({ where: { shop, companyId, status: "pending" }, orderBy: { createdAt: "asc" } });
+  const done = all.filter((r) => siteNames.some((n) => matchesRequest(n, r.siteName)));
+  if (done.length) {
+    await prisma.siteRequest.updateMany({ where: { id: { in: done.map((r) => r.id) }, status: "pending" }, data: { status: "done", completedAt: new Date() } });
+  }
+  const rows = all.filter((r) => !done.includes(r));
   return rows.map((r) => ({
     id: r.id,
     siteName: r.siteName,
