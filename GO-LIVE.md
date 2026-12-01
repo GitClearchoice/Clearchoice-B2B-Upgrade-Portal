@@ -87,6 +87,7 @@ Theme editor on the **copy** (not the published theme):
 - [x] **Content → Menus → Customer account main menu** → **Company Management** (link: Site budgets).
 - [x] Customer account **Profile**: **Purchase orders** block (on the configuration copy, see above).
   1 Dec: **Company Management needed adding as a page in the configuration**: Settings → Checkout → active configuration → Edit → **Apps** icon (top-left, grid) → Clearchoice B2B Portal → **Site budgets → Add** → Save. A menu link alone shows "There's a problem loading this page" (Shopify doesn't serve the page). The configuration copy (Purchase orders block + Site budgets page) is now the **published** one; it only affects logged-in trade customers.
+  1 Dec: Customer account main menu item **Order History renamed "Online Shop Orders"** (Shopify's normal orders, needed by retail; trade orders are under Company Management → My orders). Mention this in the go-live message to trade customers.
 
 ## 8. Test before anyone else sees it (1–2 hours)
 **Internal test company**, so test orders and emails never reach a real customer:
