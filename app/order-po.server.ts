@@ -43,14 +43,24 @@ export async function addPoToOrder(shop: string, buyer: BuyerContext, isAdmin: b
       return { message: `PO number added. It's on order ${order.unleashedOrderNumber ?? ""} at Clearchoice too.`.replace("  ", " ") };
     }
     reason = !current ? "the order wasn't found in Unleashed." : (current.OrderStatus ?? "").toLowerCase() !== "parked" ? `the order is already ${current.OrderStatus} in Unleashed.` : "the order has been changed in Unleashed since it was sent.";
+    if (current && (current.OrderStatus ?? "").toLowerCase() === "parked") {
+      const show = (b: SoBody | null) => JSON.stringify({ DeliveryName: b?.DeliveryName, lines: (b?.SalesOrderLines ?? []).map((l) => [l.Product?.ProductCode, l.OrderQuantity, l.UnitPrice]) });
+      console.warn(`[po] ${order.unleashedOrderNumber ?? order.id}: Unleashed differs from what was sent. sent=${show(payload)} now=${show(current)}`);
+    }
   } catch (e) {
     console.error(`[po] couldn't update ${order.unleashedOrderNumber ?? order.id} in Unleashed: ${(e as Error).message}`);
     reason = "the portal couldn't update Unleashed automatically.";
   }
   const staff = process.env.STAFF_EMAIL;
+  const so = order.unleashedOrderNumber ?? order.id;
   if (staff) {
     const e = poAddedEmail({ companyName: order.companyName, siteName: order.siteName, unleashedOrderNumber: order.unleashedOrderNumber, reference: order.draftOrderName, po, addedBy: by, reason });
-    await emailer().send({ to: staff, subject: e.subject, html: e.html, text: e.text, tag: "po-added", replyTo: buyer.email ?? undefined }).catch((err) => console.error(`[po] staff email: ${err.message}`));
+    await emailer()
+      .send({ to: staff, subject: e.subject, html: e.html, text: e.text, tag: "po-added", replyTo: buyer.email ?? undefined })
+      .then(() => console.log(`[po] ${so}: PO ${po} not set in Unleashed (${reason}); staff emailed (${staff})`))
+      .catch((err) => console.error(`[po] ${so}: PO ${po} not set in Unleashed (${reason}); staff email FAILED: ${err.message}`));
+  } else {
+    console.warn(`[po] ${so}: PO ${po} not set in Unleashed (${reason}); no STAFF_EMAIL to tell`);
   }
   return { message: "PO number added. Clearchoice has been sent it to update your order." };
 }
