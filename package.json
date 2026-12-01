@@ -33,6 +33,8 @@
     "import:companies:live": "node --env-file=.env.live --env-file=config/live.env scripts/import-companies.ts",
     "find:customer": "node --env-file=.env scripts/find-customer.ts",
     "find:customer:live": "node --env-file=.env.live --env-file=config/live.env scripts/find-customer.ts",
+    "set-role": "node --env-file=.env scripts/set-contact-role.ts",
+    "set-role:live": "node --env-file=.env.live --env-file=config/live.env scripts/set-contact-role.ts",
     "order:test": "node --env-file=.env scripts/test-unleashed-order.ts"
   },
   "dependencies": {
