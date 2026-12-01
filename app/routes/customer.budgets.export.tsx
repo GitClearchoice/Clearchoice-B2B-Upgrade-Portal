@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { unauthenticated } from "../shopify.server";
-import { graphqlFor } from "../orders.server";
+import { graphqlFor, orderDeps } from "../orders.server";
+import { headOfficeScope } from "../../src/orders/placeOrder.ts";
 import { exportBudgetsCsv, exportCsv, exportYearCsv, verifyExport } from "../customer-budgets.server";
 
 // CSV downloads from the customer account "Site budgets" page, opened with a signed link that's valid
@@ -15,13 +16,21 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const shop = q.get("shop")!;
   const company = q.get("company")!;
   const kind = q.get("kind");
-  const shopify = () => unauthenticated.admin(shop).then((r) => graphqlFor(r.admin));
+  const gql = graphqlFor((await unauthenticated.admin(shop)).admin);
+  // A head-office admin of only some sites: their sites only (worked out now, in case it changed).
+  const who = q.get("who");
+  let only: string[] | null = null;
+  if (who) {
+    const scope = await headOfficeScope(orderDeps(gql), company, who);
+    if (!scope) return new Response("You're no longer a head-office admin.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    only = scope.sites;
+  }
   const { filename, csv } =
     kind === "budgets"
-      ? await exportBudgetsCsv(shop, await shopify(), company, q.get("quarter"))
+      ? await exportBudgetsCsv(shop, gql, company, q.get("quarter"), only)
       : kind === "year"
-        ? await exportYearCsv(shop, await shopify(), company, q.get("fy"), q.get("site"))
-        : await exportCsv(shop, await shopify(), company, q.get("fy")!, q.get("site"), (q.get("sites") ?? "").split(",").filter(Boolean), { from: q.get("from"), to: q.get("to") });
+        ? await exportYearCsv(shop, gql, company, q.get("fy"), q.get("site"), only)
+        : await exportCsv(shop, gql, company, q.get("fy")!, q.get("site"), (q.get("sites") ?? "").split(",").filter(Boolean), { from: q.get("from"), to: q.get("to") }, only);
   return new Response(csv, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" },
   });

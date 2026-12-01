@@ -5,7 +5,10 @@
 // --role admin = "Location admin", ordering = "Ordering only", headoffice = head-office admin (Location admin on
 // every site + same powers as the main admin: budgets, approvals, site managers). Reads .env (dev) or .env.live (live).
 //   npm run set-role:live -- --email theo@example.com --role headoffice --apply
+//   add --own-sites to make them head-office admin of only the sites they have now (e.g. half the portfolio:
+//   give them those sites in Shopify first, or with --role admin, then run this).
 import { ShopifyAdmin } from "../src/shopify/client.ts";
+import { parseHeadOfficeAdmins, writeHeadOfficeAdmins } from "../src/orders/placeOrder.ts";
 
 const args = process.argv.slice(2);
 const arg = (name: string) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
@@ -14,9 +17,10 @@ const roleArg = arg("role");
 const headOffice = roleArg === "headoffice";
 const role = headOffice ? "admin" : roleArg;
 const apply = args.includes("--apply");
-const allSites = args.includes("--all-sites") || headOffice;
+const ownSites = args.includes("--own-sites");
+const allSites = args.includes("--all-sites") || (headOffice && !ownSites);
 if (!email || (role !== "admin" && role !== "ordering")) {
-  console.log('Usage: npm run set-role:live -- --email person@company.com --role admin|ordering|headoffice [--all-sites] [--apply]');
+  console.log('Usage: npm run set-role:live -- --email person@company.com --role admin|ordering|headoffice [--all-sites | --own-sites] [--apply]');
   process.exit(1);
 }
 
@@ -117,15 +121,15 @@ const ho: { company: { extra: { value: string } | null } } = await admin.graphql
   query HeadOffice($id: ID!) { company(id: $id) { extra: metafield(namespace: "b2b", key: "head_office_admins") { value } } }`,
   { id: profile.company.id },
 );
-let list: string[] = [];
-try { list = JSON.parse(ho.company.extra?.value ?? "[]"); } catch { list = []; }
-const next = headOffice ? [...new Set([...list, profile.id])] : list.filter((x) => x !== profile.id);
-if (next.length !== list.length) {
+const list = parseHeadOfficeAdmins(ho.company.extra?.value);
+const others = list.filter((e) => e.id !== profile.id);
+const next = headOffice ? [...others, { id: profile.id, sites: allSites ? null : [...sites.keys()] }] : others;
+if (writeHeadOfficeAdmins(next) !== writeHeadOfficeAdmins(list)) {
   const r: { metafieldsSet: { userErrors: UserError[] } } = await admin.graphql(
     `#graphql
     mutation HeadOfficeSave($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }`,
-    { m: [{ ownerId: profile.company.id, namespace: "b2b", key: "head_office_admins", type: "json", value: JSON.stringify(next) }] },
+    { m: [{ ownerId: profile.company.id, namespace: "b2b", key: "head_office_admins", type: "json", value: writeHeadOfficeAdmins(next) }] },
   );
   if (r.metafieldsSet.userErrors.length) throw new Error(r.metafieldsSet.userErrors.map((e) => e.message).join("; "));
-  console.log(headOffice ? `${customer.displayName} is now a head-office admin of ${profile.company.name}.` : `${customer.displayName} is no longer a head-office admin.`);
+  console.log(headOffice ? `${customer.displayName} is now a head-office admin of ${profile.company.name} (${allSites ? "all sites" : `${sites.size} site(s)`}).` : `${customer.displayName} is no longer a head-office admin.`);
 }

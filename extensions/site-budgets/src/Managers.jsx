@@ -15,7 +15,8 @@ async function teamApi(method, body) {
   return data;
 }
 
-const roleLabel = (r) => (r === 'headoffice' ? 'Head-office admin' : r === 'admin' ? 'Location admin' : 'Ordering only');
+const roleLabel = (r, allSites = true) =>
+  r === 'headoffice' ? (allSites ? 'Head-office admin (all sites)' : 'Head-office admin') : r === 'admin' ? 'Location admin' : 'Ordering only';
 
 export function SiteManagers({ tabs }) {
   const [data, setData] = useState(null);
@@ -62,8 +63,9 @@ export function SiteManagers({ tabs }) {
           <s-stack direction="block" gap="base">
             <s-text color="subdued">
               Give site managers access to the sites they look after. "Ordering only" can order for those sites; "Location admin" can also
-              manage them. A "Head-office admin" has every site and the same powers as you: budgets, approving over-budget
-              orders, site managers and company settings. They log in with their email address and see your trade prices.
+              manage them. A "Head-office admin" has the same powers as you for their sites: budgets, approving over-budget
+              orders and site managers. Give them all sites, or only the ones they look after (for example half of
+              your sites); only an all-sites head-office admin can change company settings. They log in with their email address and see your trade prices.
             </s-text>
             {editing ? (
               <PersonForm
@@ -71,6 +73,7 @@ export function SiteManagers({ tabs }) {
                 mode={editing.mode}
                 person={editing.person}
                 sites={data.sites}
+                allSitesAdmin={data.allSitesAdmin}
                 onCancel={() => setEditing(null)}
                 onDone={done}
                 onError={setError}
@@ -99,18 +102,19 @@ function Person({ person: p, disabled, onEdit, onDone, onError }) {
     catch (e) { onError(e.message); }
     finally { setBusy(false); }
   }
-  const siteText = p.isYou || p.role === 'headoffice'
+  const siteText = p.allSites
     ? 'All sites'
     : p.sites.length
       ? `${p.sites.length} site${p.sites.length === 1 ? '' : 's'}: ${p.sites.slice(0, 4).map((s) => s.name).join(', ')}${p.sites.length > 4 ? ` and ${p.sites.length - 4} more` : ''}`
       : 'No sites';
+  const otherText = p.otherSites ? ` (plus ${p.otherSites} other site${p.otherSites === 1 ? '' : 's'} you don't look after)` : '';
   return (
     <s-box padding="base" border="base" borderRadius="base">
       <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="end">
         <s-stack direction="block" gap="small-200">
           <s-text type="strong">{p.name}{p.isYou ? ' (you)' : ''}</s-text>
           {p.email && <s-text color="subdued">{p.email}</s-text>}
-          <s-text>{p.isMainAdmin ? 'Head-office admin (main)' : p.isMainContact ? 'Main contact (managed by Clearchoice)' : roleLabel(p.role)} · {siteText}</s-text>
+          <s-text>{p.isMainAdmin ? 'Head-office admin (main)' : p.isMainContact ? 'Main contact (managed by Clearchoice)' : roleLabel(p.role, p.allSites)} · {siteText}{otherText}</s-text>
         </s-stack>
         {/* Small links stacked on the right (like the site cards), so long site lists can't push them off a phone screen. */}
         {!p.locked && !confirm && (
@@ -134,11 +138,13 @@ function Person({ person: p, disabled, onEdit, onDone, onError }) {
   );
 }
 
-function PersonForm({ mode, person, sites, onCancel, onDone, onError }) {
+function PersonForm({ mode, person, sites, allSitesAdmin, onCancel, onDone, onError }) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState(person ? person.role : 'ordering');
+  // Head-office admin of every site (and new ones), or only the chosen sites.
+  const [allSites, setAllSites] = useState(allSitesAdmin && (!person || person.role !== 'headoffice' || !!person.allSites));
   const [chosen, setChosen] = useState(() => new Set(person ? person.sites.map((s) => s.id) : []));
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
@@ -163,8 +169,8 @@ function PersonForm({ mode, person, sites, onCancel, onDone, onError }) {
     setBusy(true);
     try {
       const r = mode === 'add'
-        ? await teamApi('POST', { action: 'add', firstName, lastName, email, role, sites: [...chosen] })
-        : await teamApi('POST', { action: 'update', contactId: person.id, role, sites: [...chosen] });
+        ? await teamApi('POST', { action: 'add', firstName, lastName, email, role, allSites, sites: [...chosen] })
+        : await teamApi('POST', { action: 'update', contactId: person.id, role, allSites, sites: [...chosen] });
       onDone(r.message);
     } catch (e) { onError(e.message); }
     finally { setBusy(false); }
@@ -184,9 +190,15 @@ function PersonForm({ mode, person, sites, onCancel, onDone, onError }) {
         <s-select label="Access" value={role} onChange={(e) => setRole(e.currentTarget.value)}>
           <s-option value="ordering">Ordering only: can order for these sites</s-option>
           <s-option value="admin">Location admin: can order and manage these sites</s-option>
-          <s-option value="headoffice">Head-office admin: every site, budgets, approvals and settings</s-option>
+          <s-option value="headoffice">Head-office admin: budgets, approvals and site managers for their sites</s-option>
         </s-select>
-        {role === 'headoffice' ? (
+        {role === 'headoffice' && allSitesAdmin && (
+          <s-select label="Which sites" value={allSites ? 'all' : 'some'} onChange={(e) => setAllSites(e.currentTarget.value === 'all')}>
+            <s-option value="all">All sites, including new ones (and company settings)</s-option>
+            <s-option value="some">Only the sites I choose</s-option>
+          </s-select>
+        )}
+        {role === 'headoffice' && allSites ? (
           <s-stack direction="inline" gap="base">
             <s-button variant="primary" loading={busy} onClick={save}>{mode === 'add' ? 'Add and email them' : 'Save changes'}</s-button>
             <s-button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</s-button>

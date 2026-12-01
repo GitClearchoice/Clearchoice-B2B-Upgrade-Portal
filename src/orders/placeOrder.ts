@@ -188,14 +188,16 @@ const TAGS_REMOVE = `#graphql
   }`;
 
 // Head-office admins: the main one (company metafield b2b.budget_admin_contact, a CompanyContact GID, else the
-// main contact) plus any extra ones (b2b.head_office_admins: JSON list of CompanyContact GIDs). All have the
-// same powers; over-budget orders go to all of them and the first to decide is recorded.
+// main contact) plus any extra ones (b2b.head_office_admins, a JSON list; each entry is a CompanyContact GID,
+// meaning every site, or { "id": GID, "sites": [CompanyLocation GIDs] } for an admin who looks after only some
+// sites). Within their sites all have the same powers; an over-budget order goes to every admin of its site and
+// the first to decide is recorded. Company-wide settings are for all-sites admins only.
 const APPROVER = `#graphql
   query BudgetApprover($company: ID!) {
     company(id: $company) {
       admin: metafield(namespace: "b2b", key: "budget_admin_contact") { value }
       extra: metafield(namespace: "b2b", key: "head_office_admins") { value }
-      mainContact { customer { displayName defaultEmailAddress { emailAddress } } }
+      mainContact { id customer { displayName defaultEmailAddress { emailAddress } } }
     }
   }`;
 
@@ -204,56 +206,81 @@ const CONTACTS = `#graphql
     nodes(ids: $ids) { ... on CompanyContact { id customer { displayName defaultEmailAddress { emailAddress } } } }
   }`;
 
-/** The extra head-office admins' CompanyContact GIDs from the metafield value. */
-export function parseHeadOfficeAdmins(value: string | null | undefined): string[] {
-  try {
-    const v = JSON.parse(value ?? "[]");
-    return Array.isArray(v) ? [...new Set(v.map(String).filter((x) => x.startsWith("gid://shopify/CompanyContact/")))] : [];
-  } catch {
-    return [];
+/** One extra head-office admin: sites = null for every site (including new ones). */
+export interface HeadOfficeEntry { id: string; sites: string[] | null }
+
+const isContact = (x: unknown): x is string => typeof x === "string" && x.startsWith("gid://shopify/CompanyContact/");
+
+/** The extra head-office admins from the metafield value (bad entries dropped; one entry per contact). */
+export function parseHeadOfficeAdmins(value: string | null | undefined): HeadOfficeEntry[] {
+  let v: unknown;
+  try { v = JSON.parse(value ?? "[]"); } catch { return []; }
+  if (!Array.isArray(v)) return [];
+  const out = new Map<string, HeadOfficeEntry>();
+  for (const e of v) {
+    if (isContact(e)) out.set(e, { id: e, sites: null });
+    else if (e && typeof e === "object" && isContact((e as { id?: unknown }).id)) {
+      const sites = (e as { sites?: unknown }).sites;
+      out.set((e as { id: string }).id, {
+        id: (e as { id: string }).id,
+        sites: Array.isArray(sites) ? [...new Set(sites.filter((x): x is string => typeof x === "string" && x.startsWith("gid://shopify/CompanyLocation/")))] : null,
+      });
+    }
   }
+  return [...out.values()];
 }
 
-const CONTACT = `#graphql
-  query BudgetApproverContact($id: ID!) {
-    node(id: $id) {
-      ... on CompanyContact { customer { displayName defaultEmailAddress { emailAddress } } }
-    }
-  }`;
+/** The metafield value for these entries (all-sites admins as plain GIDs). */
+export function writeHeadOfficeAdmins(entries: HeadOfficeEntry[]): string {
+  return JSON.stringify(entries.map((e) => (e.sites ? { id: e.id, sites: [...new Set(e.sites)] } : e.id)));
+}
 
 type ContactCustomer = { displayName: string; defaultEmailAddress: { emailAddress: string } | null } | null;
 
 export interface Approver {
   name: string;
   email: string;
+  /** Their CompanyContact (absent for Clearchoice staff). */
+  contactId?: string;
+  /** The sites they look after; null = every site. */
+  sites?: string[] | null;
+  /** The company's main head-office admin. */
+  isMain?: boolean;
   /** True when no head-office admin was found and the request goes to Clearchoice staff. */
   isStaff?: boolean;
 }
 
 /**
- * Every head-office admin of the company (main one first; no duplicates). Empty when none has an email; then
- * approvals go to Clearchoice staff (see findApprover).
+ * The company's head-office admins (main one first; no duplicates), or only those who look after `siteId`.
+ * Empty when none has an email; then approvals go to Clearchoice staff (see findApprover).
  */
-export async function findApprovers(deps: OrderDeps, companyId: string): Promise<Approver[]> {
-  const asApprover = (c: ContactCustomer): Approver | null =>
-    c?.defaultEmailAddress?.emailAddress ? { name: c.displayName, email: c.defaultEmailAddress.emailAddress } : null;
+export async function findApprovers(deps: OrderDeps, companyId: string, siteId?: string | null): Promise<Approver[]> {
   const out: Approver[] = [];
-  const add = (a: Approver | null) => {
-    if (a && !out.some((x) => x.email.toLowerCase() === a.email.toLowerCase())) out.push(a);
+  const add = (c: ContactCustomer | undefined, extra: Omit<Approver, "name" | "email">) => {
+    const email = c?.defaultEmailAddress?.emailAddress;
+    if (!c || !email) return;
+    const same = out.find((x) => x.email.toLowerCase() === email.toLowerCase());
+    if (same) {
+      // Listed twice (e.g. main admin and an extra entry): the wider access wins.
+      if (same.sites && extra.sites !== undefined) same.sites = extra.sites === null ? null : [...new Set([...same.sites, ...extra.sites])];
+      return;
+    }
+    out.push({ name: c.displayName, email, ...extra });
   };
   try {
-    const r = await deps.shopify<{ company: { admin: { value: string } | null; extra: { value: string } | null; mainContact: { customer: ContactCustomer } | null } | null }>(APPROVER, { company: companyId });
+    const r = await deps.shopify<{ company: { admin: { value: string } | null; extra: { value: string } | null; mainContact: { id?: string; customer: ContactCustomer } | null } | null }>(APPROVER, { company: companyId });
     const adminId = r.company?.admin?.value?.trim();
-    const ids = [...(adminId?.startsWith("gid://shopify/CompanyContact/") ? [adminId] : []), ...parseHeadOfficeAdmins(r.company?.extra?.value)];
+    const extra = parseHeadOfficeAdmins(r.company?.extra?.value);
+    const ids = [...new Set([...(isContact(adminId) ? [adminId] : []), ...extra.map((e) => e.id)])];
     const nodes = ids.length ? (await deps.shopify<{ nodes: ({ id: string; customer: ContactCustomer } | null)[] }>(CONTACTS, { ids })).nodes : [];
     const byId = new Map(nodes.filter((n): n is { id: string; customer: ContactCustomer } => !!n?.id).map((n) => [n.id, n.customer]));
-    if (adminId && byId.has(adminId)) add(asApprover(byId.get(adminId)!));
-    else add(asApprover(r.company?.mainContact?.customer ?? null));
-    for (const id of parseHeadOfficeAdmins(r.company?.extra?.value)) add(asApprover(byId.get(id) ?? null));
+    if (isContact(adminId) && byId.has(adminId)) add(byId.get(adminId), { contactId: adminId, sites: null, isMain: true });
+    else add(r.company?.mainContact?.customer, { contactId: r.company?.mainContact?.id, sites: null, isMain: true });
+    for (const e of extra) add(byId.get(e.id), { contactId: e.id, sites: e.sites });
   } catch (e) {
     (deps.log ?? (() => {}))(`Couldn't look up the head-office admins for ${companyId}: ${(e as Error).message}`);
   }
-  return out;
+  return siteId ? out.filter((a) => !a.sites || a.sites.includes(siteId)) : out;
 }
 
 /** The main head-office admin (or Clearchoice staff when the company has none). */
@@ -264,11 +291,25 @@ export async function findApprover(deps: OrderDeps, companyId: string): Promise<
   return staff ? { name: "Clearchoice", email: staff, isStaff: true } : null;
 }
 
-/** Whether this email belongs to one of the company's head-office admins. */
-export async function isHeadOfficeAdmin(deps: OrderDeps, companyId: string, email: string | null | undefined): Promise<boolean> {
+/**
+ * Whether this email belongs to a head-office admin: null if not, else the sites they look after
+ * ({ sites: null } = every site).
+ */
+export async function headOfficeScope(deps: OrderDeps, companyId: string, email: string | null | undefined): Promise<{ sites: string[] | null } | null> {
   const e = (email ?? "").trim().toLowerCase();
-  if (!e) return false;
-  return (await findApprovers(deps, companyId)).some((a) => a.email.toLowerCase() === e);
+  if (!e) return null;
+  const me = (await findApprovers(deps, companyId)).find((a) => a.email.toLowerCase() === e);
+  return me ? { sites: me.sites ?? null } : null;
+}
+
+/**
+ * Whether this email belongs to a head-office admin: of the given site, or (without a site) one who looks after
+ * every site, i.e. may change company-wide settings.
+ */
+export async function isHeadOfficeAdmin(deps: OrderDeps, companyId: string, email: string | null | undefined, siteId?: string | null): Promise<boolean> {
+  const scope = await headOfficeScope(deps, companyId, email);
+  if (!scope) return false;
+  return !scope.sites || (!!siteId && scope.sites.includes(siteId));
 }
 
 /** "Jo Smith", "Jo Smith or Sam Lee", "Jo Smith, Sam Lee or Ann Chu". */
@@ -358,7 +399,7 @@ export async function placeTradeOrder(deps: OrderDeps, input: PlaceOrderInput): 
   if (deps.budgets) {
     budget = await budgetStatus(deps.budgets, input.shop, loc.id, createdAt);
     if (needsApproval(budget, priced.goodsExGst)) {
-      approvers = await findApprovers(deps, input.buyer.companyId);
+      approvers = await findApprovers(deps, input.buyer.companyId, loc.id); // the admins who look after this site
       if (!approvers.length) {
         const staff = await findApprover(deps, input.buyer.companyId); // Clearchoice staff when the company has no admin
         if (staff) approvers = [staff];

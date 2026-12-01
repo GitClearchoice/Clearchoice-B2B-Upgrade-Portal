@@ -167,7 +167,7 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
     if (d.tradeOrder) {
       const { admin } = await unauthenticated.admin(shop);
       const shopify = graphqlFor(admin);
-      const [managers, admins] = await Promise.all([siteManagerEmails(shopify, d.tradeOrder.locationId), findApprovers(orderDeps(shopify), d.tradeOrder.companyId)]);
+      const [managers, admins] = await Promise.all([siteManagerEmails(shopify, d.tradeOrder.locationId), findApprovers(orderDeps(shopify), d.tradeOrder.companyId, d.tradeOrder.locationId)]);
       to = uniqueEmails([...managers, ...admins.map((a) => a.email)]);
     } else if (d.customerCode) {
       const r = await unleashed().get<{ Items?: { CustomerCode?: string; Email?: string | null }[] }>("/Customers/1", { customerCode: d.customerCode });

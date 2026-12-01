@@ -24,13 +24,15 @@ async function budgetsLoader(request: Request) {
     orderSites: (url.searchParams.get("orderSites") ?? "").split(",").filter(Boolean),
     orderFrom: url.searchParams.get("from"),
     orderTo: url.searchParams.get("to"),
+    only: c.adminSites,
+    who: c.buyer.email,
   }).catch((e) => {
     if (e instanceof RangeError) return { rangeError: e.message };
     throw e;
   });
   if ("rangeError" in view) return c.cors(json({ error: view.rangeError }, 400));
   const siteRequests = await pendingSiteRequests(c.shop, c.buyer.companyId, view.sites.map((x) => x.name));
-  return c.cors(json({ trade: true, isAdmin: true, company: c.buyer.companyName, ...view, siteRequests }));
+  return c.cors(json({ trade: true, isAdmin: true, allSitesAdmin: !c.adminSites, company: c.buyer.companyName, ...view, siteRequests }));
 }
 
 async function budgetsAction(request: Request) {
@@ -53,13 +55,13 @@ async function budgetsAction(request: Request) {
   if (body.action === "import") {
     const by = `${c.buyer.name}${c.buyer.email ? ` <${c.buyer.email}>` : ""} (customer account, CSV import)`;
     try {
-      const r = await importBudgetsCsv(c.shop, c.shopify, c.buyer.companyId, String(body.csv ?? "").slice(0, 2_000_000), by);
+      const r = await importBudgetsCsv(c.shop, c.shopify, c.buyer.companyId, String(body.csv ?? "").slice(0, 2_000_000), by, c.adminSites);
       return c.cors(json({ ok: true, ...r }));
     } catch (e) {
       return c.cors(json({ error: (e as Error).message }, 400));
     }
   }
-  const sites = await openSites(c.shop, c.shopify, c.buyer.companyId);
+  const sites = await openSites(c.shop, c.shopify, c.buyer.companyId, c.adminSites);
   const site = sites.find((s) => s.locationId === body.site);
   if (!site) return c.cors(json({ error: "That site couldn't be found (it may have been closed)." }, 404));
   const by = `${c.buyer.name}${c.buyer.email ? ` <${c.buyer.email}>` : ""} (customer account)`;

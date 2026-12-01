@@ -3,14 +3,17 @@
 import { authenticate, unauthenticated } from "./shopify.server";
 import { graphqlFor, orderDeps } from "./orders.server";
 import { BUYER_QUERY, BuyerError, buyerContext, type BuyerContext, type BuyerQueryData } from "../src/b2b/buyer.ts";
-import { isHeadOfficeAdmin, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
+import { headOfficeScope, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
 
 export interface CustomerContext {
   cors: (r: Response) => Response;
   shop: string;
   shopify: ShopifyGraphql;
   buyer: BuyerContext | null;
+  /** A head-office admin (of every site, or of adminSites). */
   isAdmin: boolean;
+  /** The sites this head-office admin looks after; null = every site (or not an admin). */
+  adminSites: string[] | null;
 }
 
 export async function customerContext(request: Request): Promise<CustomerContext> {
@@ -38,10 +41,13 @@ export async function customerContext(request: Request): Promise<CustomerContext
     if (!(e instanceof BuyerError)) throw e;
   }
   let isAdmin = false;
+  let adminSites: string[] | null = null;
   if (buyer) {
-    isAdmin = await isHeadOfficeAdmin(orderDeps(shopify), buyer.companyId, buyer.email);
+    const scope = await headOfficeScope(orderDeps(shopify), buyer.companyId, buyer.email);
+    isAdmin = !!scope;
+    adminSites = scope?.sites ?? null;
   }
-  return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin };
+  return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin, adminSites };
 }
 
 export function json(body: unknown, status = 200) {

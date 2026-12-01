@@ -3,7 +3,7 @@
 import { emailer } from "./orders.server";
 import { openSites } from "./customer-budgets.server";
 import { siteAccessEmail, teamChangeEmail } from "../src/email/templates.ts";
-import { parseHeadOfficeAdmins, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
+import { parseHeadOfficeAdmins, writeHeadOfficeAdmins, type HeadOfficeEntry, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
 
 type UserError = { field?: string[] | null; message: string };
 const check = (what: string, errs: UserError[] | undefined) => {
@@ -52,10 +52,12 @@ type Contact = {
   roleAssignments: { nodes: Assignment[]; pageInfo: { hasNextPage: boolean; endCursor: string } };
 };
 
-// "headoffice" = head-office admin: Location admin on every site, plus listed in the company metafield
-// b2b.head_office_admins, which gives the same powers as the main admin (budgets, approvals, site managers…).
+// "headoffice" = head-office admin: Location admin on their sites, plus listed in the company metafield
+// b2b.head_office_admins, which gives them the main admin's powers for those sites (budgets, approvals, site
+// managers…). allSites = every site including new ones, and company-wide settings.
 export type TeamRole = "ordering" | "admin" | "headoffice";
-const roleLabel = (r: TeamRole) => (r === "headoffice" ? "Head-office admin" : r === "admin" ? "Location admin" : "Ordering only");
+const roleLabel = (r: TeamRole, allSites = true) =>
+  r === "headoffice" ? (allSites ? "Head-office admin (all sites)" : "Head-office admin (chosen sites)") : r === "admin" ? "Location admin" : "Ordering only";
 
 const HEAD_OFFICE = `#graphql
   query HeadOffice($id: ID!) {
@@ -66,8 +68,8 @@ const HEAD_OFFICE = `#graphql
     }
   }`;
 
-/** The main head-office admin's contact id and the extra head-office admins' contact ids. */
-export async function headOffice(shopify: ShopifyGraphql, companyId: string): Promise<{ mainId: string | null; extra: string[] }> {
+/** The main head-office admin's contact id and the extra head-office admins. */
+export async function headOffice(shopify: ShopifyGraphql, companyId: string): Promise<{ mainId: string | null; extra: HeadOfficeEntry[] }> {
   const d = await shopify<{ company: { admin: { value: string } | null; extra: { value: string } | null; mainContact: { id: string } | null } | null }>(HEAD_OFFICE, { id: companyId });
   const admin = d.company?.admin?.value?.trim();
   return {
@@ -76,20 +78,36 @@ export async function headOffice(shopify: ShopifyGraphql, companyId: string): Pr
   };
 }
 
-async function saveHeadOffice(shopify: ShopifyGraphql, companyId: string, ids: string[]) {
+async function saveHeadOffice(shopify: ShopifyGraphql, companyId: string, entries: HeadOfficeEntry[]) {
   const r = await shopify<{ metafieldsSet: { userErrors: UserError[] } }>(
     `#graphql
     mutation HeadOfficeSave($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { field message } } }`,
-    { m: [{ ownerId: companyId, namespace: "b2b", key: "head_office_admins", type: "json", value: JSON.stringify([...new Set(ids)]) }] },
+    { m: [{ ownerId: companyId, namespace: "b2b", key: "head_office_admins", type: "json", value: writeHeadOfficeAdmins(entries) }] },
   );
   check("Saving the head-office admins", r.metafieldsSet.userErrors);
 }
 
-/** Adds or removes one contact from the extra head-office admins. */
-export async function setHeadOfficeAdmin(shopify: ShopifyGraphql, companyId: string, contactId: string, on: boolean) {
+/**
+ * Makes one contact an extra head-office admin of these sites (null = every site), or takes them off the list
+ * (false).
+ */
+export async function setHeadOfficeAdmin(shopify: ShopifyGraphql, companyId: string, contactId: string, sites: string[] | null | false) {
   const { extra } = await headOffice(shopify, companyId);
-  const next = on ? [...extra, contactId] : extra.filter((x) => x !== contactId);
-  if (next.length !== extra.length || on !== extra.includes(contactId)) await saveHeadOffice(shopify, companyId, next);
+  const others = extra.filter((e) => e.id !== contactId);
+  const next = sites === false ? others : [...others, { id: contactId, sites }];
+  if (writeHeadOfficeAdmins(next) !== writeHeadOfficeAdmins(extra)) await saveHeadOffice(shopify, companyId, next);
+}
+
+/** Adds a site to the head-office admins who look after only some sites, if they're in `contactIds`. */
+export async function addSiteToHeadOfficeAdmins(shopify: ShopifyGraphql, companyId: string, contactIds: string[], siteId: string) {
+  const { extra } = await headOffice(shopify, companyId);
+  let changed = false;
+  const next = extra.map((e) => {
+    if (!e.sites || !contactIds.includes(e.id) || e.sites.includes(siteId)) return e;
+    changed = true;
+    return { ...e, sites: [...e.sites, siteId] };
+  });
+  if (changed) await saveHeadOffice(shopify, companyId, next);
 }
 
 const roleKey = (name: string): TeamRole => (/admin/i.test(name) ? "admin" : "ordering");
@@ -128,18 +146,27 @@ async function contacts(shopify: ShopifyGraphql, companyId: string): Promise<Con
   return out;
 }
 
-/** The people who can order for the company, for the Site managers list. */
-export async function teamView(shop: string, shopify: ShopifyGraphql, companyId: string, adminEmail: string | null) {
-  const [list, sites, ho] = await Promise.all([contacts(shopify, companyId), openSites(shop, shopify, companyId), headOffice(shopify, companyId)]);
+/**
+ * The people who can order for the company, for the Site managers list. An admin who looks after only some
+ * sites (`scope`) sees those sites and the people who have at least one of them.
+ */
+export async function teamView(shop: string, shopify: ShopifyGraphql, companyId: string, adminEmail: string | null, scope: string[] | null = null) {
+  const [list, all, ho] = await Promise.all([contacts(shopify, companyId), openSites(shop, shopify, companyId), headOffice(shopify, companyId)]);
+  const sites = scope ? all.filter((s) => scope.includes(s.locationId)) : all;
+  const mine = new Set(sites.map((s) => s.locationId));
   const people = [];
   for (const c of list) {
     if (!c.customer) continue;
     const email = c.customer.defaultEmailAddress?.emailAddress ?? null;
     const isYou = !!email && !!adminEmail && email.toLowerCase() === adminEmail.toLowerCase();
     const isMainAdmin = c.id === ho.mainId;
-    const isHeadOffice = isMainAdmin || ho.extra.includes(c.id);
-    const assignments = c.roleAssignments.pageInfo.hasNextPage && !isYou && !isHeadOffice ? await allAssignments(shopify, c) : c.roleAssignments.nodes;
+    const entry = ho.extra.find((e) => e.id === c.id);
+    const isHeadOffice = isMainAdmin || !!entry;
+    const allSites = isMainAdmin || (!!entry && !entry.sites);
+    const assignments = c.roleAssignments.pageInfo.hasNextPage && !allSites ? await allAssignments(shopify, c) : c.roleAssignments.nodes;
     const siteRoles = assignments.filter((a) => a.companyLocation).map((a) => ({ id: a.companyLocation!.id, name: a.companyLocation!.name, role: roleKey(a.role.name) }));
+    const inScope = siteRoles.filter((r) => mine.has(r.id));
+    if (scope && !isYou && !allSites && !inScope.length) continue; // nothing to do with this admin's sites
     people.push({
       id: c.id,
       name: c.customer.displayName,
@@ -147,15 +174,19 @@ export async function teamView(shop: string, shopify: ShopifyGraphql, companyId:
       isYou,
       isMainContact: c.isMainContact,
       isMainAdmin,
-      // You, the main contact and the main head-office admin: shown, not editable here.
-      locked: isYou || c.isMainContact || isMainAdmin,
+      // You, the main contact and the main head-office admin: shown, not editable here. An admin of only some
+      // sites can't change other head-office admins.
+      locked: isYou || c.isMainContact || isMainAdmin || (!!scope && isHeadOffice),
       role: (isHeadOffice ? "headoffice" : siteRoles.some((r) => r.role === "admin") ? "admin" : "ordering") as TeamRole,
-      siteCount: isHeadOffice ? sites.length : siteRoles.length,
-      sites: isYou || isHeadOffice ? [] : siteRoles.map((r) => ({ id: r.id, name: r.name })),
+      allSites,
+      siteCount: allSites ? all.length : siteRoles.length,
+      sites: allSites ? [] : inScope.map((r) => ({ id: r.id, name: r.name })),
+      // Their sites this admin doesn't look after (left as they are by changes made here).
+      otherSites: allSites || !scope ? 0 : siteRoles.length - inScope.length,
     });
   }
   people.sort((a, b) => Number(b.locked) - Number(a.locked) || a.name.localeCompare(b.name));
-  return { people, sites: sites.map((s) => ({ id: s.locationId, name: s.name })) };
+  return { people, sites: sites.map((s) => ({ id: s.locationId, name: s.name })), allSitesAdmin: !scope };
 }
 
 async function findContact(shopify: ShopifyGraphql, companyId: string, contactId: string) {
@@ -164,12 +195,14 @@ async function findContact(shopify: ShopifyGraphql, companyId: string, contactId
   return c;
 }
 
-async function setSites(shopify: ShopifyGraphql, contact: Contact, roleId: string, siteIds: string[]) {
+/** Sets their role on exactly these sites; with `within`, only assignments on those sites are touched. */
+async function setSites(shopify: ShopifyGraphql, contact: Contact, roleId: string, siteIds: string[], within: Set<string> | null = null) {
   const current = await allAssignments(shopify, contact);
   const keep = new Set<string>();
   const revoke: string[] = [];
   for (const a of current) {
     const loc = a.companyLocation?.id;
+    if (within && loc && !within.has(loc)) continue;
     if (loc && siteIds.includes(loc) && a.role.id === roleId) keep.add(loc);
     else revoke.push(a.id);
   }
@@ -192,7 +225,21 @@ async function setSites(shopify: ShopifyGraphql, contact: Contact, roleId: strin
   }
 }
 
-export interface TeamActor { name: string; email: string | null }
+/** The head-office admin making the change; sites = the sites they look after (null = every site). */
+export interface TeamActor { name: string; email: string | null; sites?: string[] | null }
+
+type PersonInput = { role: TeamRole; sites: string[]; allSites?: boolean };
+
+/** Which sites the change gives, and the head-office entry (sites, null = all, false = not head office). */
+async function planAccess(shop: string, shopify: ShopifyGraphql, companyId: string, actor: TeamActor, p: PersonInput) {
+  const open = (await openSites(shop, shopify, companyId)).map((s) => s.locationId);
+  const scope = actor.sites ?? null;
+  const allowed = scope ? open.filter((s) => scope.includes(s)) : open;
+  const allSites = p.role === "headoffice" && p.allSites !== false;
+  if (allSites && scope) throw new Error("Only a head-office admin of all sites can give access to all sites. Choose the sites instead.");
+  const sites = allSites ? open : [...new Set(p.sites)].filter((s) => allowed.includes(s));
+  return { sites, within: scope ? new Set(allowed) : null, headOffice: p.role === "headoffice" ? (allSites ? null : sites) : (false as const), allSites };
+}
 
 async function notifyStaff(companyName: string, actor: TeamActor, change: string) {
   const staff = process.env.STAFF_EMAIL;
@@ -207,15 +254,13 @@ export async function addPerson(
   shopify: ShopifyGraphql,
   companyId: string,
   actor: TeamActor,
-  p: { firstName: string; lastName: string; email: string; role: TeamRole; sites: string[] },
+  p: { firstName: string; lastName: string; email: string } & PersonInput,
 ) {
   const email = p.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address");
   if (!p.lastName.trim() && !p.firstName.trim()) throw new Error("Enter their name");
-  const allOpen = (await openSites(shop, shopify, companyId)).map((s) => s.locationId);
-  const open = new Set(allOpen);
-  // A head-office admin gets every site.
-  const sites = p.role === "headoffice" ? allOpen : [...new Set(p.sites)].filter((s) => open.has(s));
+  const plan = await planAccess(shop, shopify, companyId, actor, p);
+  const sites = plan.sites;
   if (!sites.length) throw new Error("Choose at least one site");
   const { companyName, roles, storeUrl } = await companyRoles(shopify, companyId);
 
@@ -251,39 +296,66 @@ export async function addPerson(
   }
   const contact = await findContact(shopify, companyId, contactId);
   if (contact.isMainContact) throw new Error("That person is your company's main contact; Clearchoice manages their access.");
-  await setSites(shopify, contact, p.role === "ordering" ? roles.ordering.id : roles.admin.id, sites);
-  await setHeadOfficeAdmin(shopify, companyId, contact.id, p.role === "headoffice");
+  const ho = await headOffice(shopify, companyId);
+  if (actor.sites && (ho.mainId === contact.id || ho.extra.some((e) => e.id === contact.id))) throw new Error("That person is already a head-office admin; ask a head-office admin of all sites to change their access.");
+  await setSites(shopify, contact, p.role === "ordering" ? roles.ordering.id : roles.admin.id, sites, plan.within);
+  await setHeadOfficeAdmin(shopify, companyId, contact.id, plan.headOffice);
 
   const siteNames = (await openSites(shop, shopify, companyId)).filter((s) => sites.includes(s.locationId)).map((s) => s.name);
   const name = `${p.firstName} ${p.lastName}`.trim() || email;
   const e = siteAccessEmail({ name: p.firstName.trim() || name, companyName, adminName: actor.name, role: p.role, sites: siteNames, loginUrl: `${storeUrl.replace(/\/$/, "")}/account/login` });
   await emailer().send({ to: email, subject: e.subject, html: e.html, text: e.text, tag: "site-access", replyTo: actor.email ?? undefined }).catch((err) => console.error(`[team] welcome email: ${err.message}`));
-  await notifyStaff(companyName, actor, `Added ${name} <${email}> as ${roleLabel(p.role)} for ${siteNames.length} site(s): ${siteNames.slice(0, 10).join(", ")}${siteNames.length > 10 ? "…" : ""}`);
+  await notifyStaff(companyName, actor, `Added ${name} <${email}> as ${roleLabel(p.role, plan.allSites)} for ${siteNames.length} site(s): ${siteNames.slice(0, 10).join(", ")}${siteNames.length > 10 ? "…" : ""}`);
   return { name, sites: siteNames.length };
 }
 
 /** Changes a person's sites and role (replaces their current access). */
-export async function updatePerson(shop: string, shopify: ShopifyGraphql, companyId: string, actor: TeamActor, p: { contactId: string; role: TeamRole; sites: string[] }) {
+export async function updatePerson(shop: string, shopify: ShopifyGraphql, companyId: string, actor: TeamActor, p: { contactId: string } & PersonInput) {
   const contact = await findContact(shopify, companyId, p.contactId);
   const email = contact.customer?.defaultEmailAddress?.emailAddress ?? "";
   if (contact.isMainContact || (actor.email && email.toLowerCase() === actor.email.toLowerCase())) throw new Error("You can't change this person's access here; please contact Clearchoice.");
-  if ((await headOffice(shopify, companyId)).mainId === contact.id) throw new Error("This is your company's main head-office admin; please contact Clearchoice to change them.");
-  const allOpen = (await openSites(shop, shopify, companyId)).map((s) => s.locationId);
-  const open = new Set(allOpen);
-  const sites = p.role === "headoffice" ? allOpen : [...new Set(p.sites)].filter((s) => open.has(s));
+  const ho = await headOffice(shopify, companyId);
+  if (ho.mainId === contact.id) throw new Error("This is your company's main head-office admin; please contact Clearchoice to change them.");
+  if (actor.sites && ho.extra.some((e) => e.id === contact.id)) throw new Error("Only a head-office admin of all sites can change another head-office admin.");
+  const plan = await planAccess(shop, shopify, companyId, actor, p);
+  const sites = plan.sites;
   if (!sites.length) throw new Error("Choose at least one site, or remove the person instead");
   const { companyName, roles } = await companyRoles(shopify, companyId);
-  await setSites(shopify, contact, p.role === "ordering" ? roles.ordering.id : roles.admin.id, sites);
-  await setHeadOfficeAdmin(shopify, companyId, contact.id, p.role === "headoffice");
-  await notifyStaff(companyName, actor, `Changed ${contact.customer?.displayName} <${email}> to ${roleLabel(p.role)} for ${sites.length} site(s)`);
+  await setSites(shopify, contact, p.role === "ordering" ? roles.ordering.id : roles.admin.id, sites, plan.within);
+  await setHeadOfficeAdmin(shopify, companyId, contact.id, plan.headOffice);
+  await notifyStaff(companyName, actor, `Changed ${contact.customer?.displayName} <${email}> to ${roleLabel(p.role, plan.allSites)} for ${sites.length} site(s)`);
 }
 
-/** Removes a person from the company (their login stays, but they can no longer order for it). */
-export async function removePerson(shopify: ShopifyGraphql, companyId: string, actor: TeamActor, contactId: string) {
+/**
+ * Removes a person from the company (their login stays, but they can no longer order for it). An admin of only
+ * some sites removes them from those sites; if they have other sites, they keep those.
+ * Returns "sites" when only the admin's sites were taken away.
+ */
+export async function removePerson(shopify: ShopifyGraphql, companyId: string, actor: TeamActor, contactId: string): Promise<"company" | "sites"> {
   const contact = await findContact(shopify, companyId, contactId);
   const email = contact.customer?.defaultEmailAddress?.emailAddress ?? "";
   if (contact.isMainContact || (actor.email && email.toLowerCase() === actor.email.toLowerCase())) throw new Error("You can't remove this person here; please contact Clearchoice.");
-  if ((await headOffice(shopify, companyId)).mainId === contact.id) throw new Error("This is your company's main head-office admin; please contact Clearchoice to change them.");
+  const ho = await headOffice(shopify, companyId);
+  if (ho.mainId === contact.id) throw new Error("This is your company's main head-office admin; please contact Clearchoice to change them.");
+  if (actor.sites) {
+    if (ho.extra.some((e) => e.id === contact.id)) throw new Error("Only a head-office admin of all sites can remove another head-office admin.");
+    const mine = new Set(actor.sites);
+    const current = await allAssignments(shopify, contact);
+    if (current.some((a) => a.companyLocation && !mine.has(a.companyLocation.id))) {
+      const ids = current.filter((a) => a.companyLocation && mine.has(a.companyLocation.id)).map((a) => a.id);
+      for (let i = 0; i < ids.length; i += 50) {
+        const r = await shopify<{ companyContactRevokeRoles: { userErrors: UserError[] } }>(
+          `#graphql
+          mutation TeamRevokeSome($id: ID!, $ids: [ID!]!) { companyContactRevokeRoles(companyContactId: $id, roleAssignmentIds: $ids) { userErrors { field message } } }`,
+          { id: contact.id, ids: ids.slice(i, i + 50) },
+        );
+        check("Removing site access", r.companyContactRevokeRoles.userErrors);
+      }
+      const { companyName } = await companyRoles(shopify, companyId);
+      await notifyStaff(companyName, actor, `Removed ${contact.customer?.displayName} <${email}> from ${ids.length} site(s) (they keep their other sites)`);
+      return "sites";
+    }
+  }
   await setHeadOfficeAdmin(shopify, companyId, contact.id, false);
   const r = await shopify<{ companyContactRemoveFromCompany: { userErrors: UserError[] } }>(
     `#graphql
@@ -293,6 +365,7 @@ export async function removePerson(shopify: ShopifyGraphql, companyId: string, a
   check("Removing them", r.companyContactRemoveFromCompany.userErrors);
   const { companyName } = await companyRoles(shopify, companyId);
   await notifyStaff(companyName, actor, `Removed ${contact.customer?.displayName} <${email}> from the company`);
+  return "company";
 }
 
 /** Gives each contact Ordering access (Location admin if that's their role elsewhere) to one more site. */

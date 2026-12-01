@@ -17,7 +17,7 @@ export const action = ({ request }: ActionFunctionArgs) => handleCustomer(reques
 async function sitesFor(c: CustomerContext) {
   const b = c.buyer!;
   if (!c.isAdmin) return b.sites.map((s) => ({ id: s.id, name: s.name, code: null as string | null }));
-  const [sites, codes] = await Promise.all([openSites(c.shop, c.shopify, b.companyId), siteCodes(c.shop, b.companyId)]);
+  const [sites, codes] = await Promise.all([openSites(c.shop, c.shopify, b.companyId, c.adminSites), siteCodes(c.shop, b.companyId)]);
   return sites.map((s) => ({ id: s.locationId, name: s.name, code: codes.get(s.locationId) ?? null }));
 }
 

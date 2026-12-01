@@ -20,7 +20,7 @@ export const loader = ({ request }: LoaderFunctionArgs) =>
     if (!c.buyer) return c.cors(json({ trade: false }));
     const b = c.buyer;
     const sites = c.isAdmin
-      ? (await openSites(c.shop, c.shopify, b.companyId)).map((s) => ({ id: s.locationId, name: s.name }))
+      ? (await openSites(c.shop, c.shopify, b.companyId, c.adminSites)).map((s) => ({ id: s.locationId, name: s.name }))
       : b.sites.map((s) => ({ id: s.id, name: s.name }));
     const url = new URL(request.url);
     const site = sites.find((s) => s.id === url.searchParams.get("site"))?.id ?? null;
@@ -88,7 +88,7 @@ export const action = ({ request }: ActionFunctionArgs) =>
     try { body = await request.json(); } catch { return c.cors(json({ error: "Bad request" }, 400)); }
     if (body.action !== "po") return c.cors(json({ error: "Unknown action" }, 400));
     try {
-      const r = await addPoToOrder(c.shop, c.buyer, c.isAdmin, String(body.orderId ?? ""), body.po);
+      const r = await addPoToOrder(c.shop, c.buyer, c.isAdmin && (!c.adminSites ? true : c.adminSites), String(body.orderId ?? ""), body.po);
       return c.cors(json({ ok: true, ...r }));
     } catch (e) {
       if (e instanceof PoError) return c.cors(json({ error: e.message }, 400));

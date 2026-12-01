@@ -2,13 +2,13 @@
 // emailed to Clearchoice staff to add to the customer's Delivery tab; when the site sync brings the new
 // site into Shopify, the requested site code, budget and site managers are applied here.
 import prisma from "./db.server";
-import { emailer } from "./orders.server";
+import { emailer, orderDeps } from "./orders.server";
 import { openSites, saveSiteBudgets } from "./customer-budgets.server";
 import { setSiteCode } from "./site-codes.server";
-import { contactNames, grantSiteAccess, headOffice } from "./team.server";
+import { addSiteToHeadOfficeAdmins, contactNames, grantSiteAccess, headOffice } from "./team.server";
 import { siteReadyEmail, siteRequestEmail } from "../src/email/templates.ts";
 import type { BuyerContext } from "../src/b2b/buyer.ts";
-import type { ShopifyGraphql } from "../src/orders/placeOrder.ts";
+import { findApprovers, type ShopifyGraphql } from "../src/orders/placeOrder.ts";
 import { matchesRequest } from "../src/b2b/siteStatus.ts";
 
 const STATES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"];
@@ -151,7 +151,11 @@ export async function completeSiteRequests(shop: string, shopify: ShopifyGraphql
         const ho = await headOffice(shopify, companyId);
         const managers = Array.isArray(r.managerIds) ? (r.managerIds as string[]) : [];
         // Head-office admins look after every site, so they get the new one too.
-        const ids = [...new Set([...managers, ...ho.extra])];
+        // An admin of only some sites who asked for the site (or is a chosen manager) gets it added to their sites.
+        const requester = r.requestedEmail ? (await findApprovers(orderDeps(shopify), companyId)).find((a) => a.email.toLowerCase() === r.requestedEmail!.toLowerCase()) : undefined;
+        const scoped = [...managers, ...(requester?.contactId ? [requester.contactId] : [])];
+        await addSiteToHeadOfficeAdmins(shopify, companyId, scoped, site.locationId);
+        const ids = [...new Set([...managers, ...ho.extra.filter((e) => !e.sites || scoped.includes(e.id)).map((e) => e.id)])];
         const granted = await grantSiteAccess(shopify, companyId, ids, site.locationId);
         if (granted.length) applied.push(`Site managers: ${granted.join(", ")}`);
         await prisma.siteRequest.update({ where: { id: r.id }, data: { status: "done", locationId: site.locationId, completedAt: new Date() } });

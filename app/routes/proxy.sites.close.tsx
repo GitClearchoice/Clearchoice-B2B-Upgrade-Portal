@@ -24,7 +24,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const buyer = buyerContext(data, String(body.location ?? ""));
     if (!buyer) return json({ error: "Your account isn't set up for trade ordering" }, 403);
     // Only the company's head-office admin (the budget approver) can close sites.
-    if (!(await isHeadOfficeAdmin(orderDeps(shopify), buyer.companyId, buyer.email))) {
+    if (!(await isHeadOfficeAdmin(orderDeps(shopify), buyer.companyId, buyer.email, buyer.site.id))) {
       return json({ error: "Only your head-office admin can close a site. Please ask them, or contact Clearchoice." }, 403);
     }
     await closeSiteForCustomer(shopify, session.shop, {

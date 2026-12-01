@@ -27,13 +27,14 @@ import { setSiteCode, siteCodes } from "./site-codes.server";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-export async function openSites(shop: string, shopify: ShopifyGraphql, companyId: string) {
+/** The company's open sites (only `only`'s, for a head-office admin of some sites). */
+export async function openSites(shop: string, shopify: ShopifyGraphql, companyId: string, only: string[] | null = null) {
   const [sites, statuses] = await Promise.all([
     shopifySites(shopify, companyId),
     prisma.siteStatus.findMany({ where: { shop, companyId, closed: true }, select: { locationId: true } }),
   ]);
   const closed = new Set(statuses.map((s) => s.locationId));
-  return sites.filter((s) => !s.closedInShopify && !closed.has(s.locationId)).sort((a, b) => a.name.localeCompare(b.name));
+  return sites.filter((s) => !s.closedInShopify && !closed.has(s.locationId) && (!only || only.includes(s.locationId))).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export interface ViewParams {
@@ -47,6 +48,10 @@ export interface ViewParams {
   orderTo?: string | null;
   /** Year report export: also work out each site's totals for the year. */
   perSite?: boolean;
+  /** A head-office admin of only these sites. */
+  only?: string[] | null;
+  /** The admin viewing (their approval links record who decided). */
+  who?: string | null;
 }
 
 export async function budgetsView(shop: string, shopify: ShopifyGraphql, companyId: string, p: ViewParams) {
@@ -54,8 +59,9 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
   const thisMonth = sydneyMonth(now);
   const quarter = parseQuarter(p.quarter) ?? quarterOf(thisMonth);
   const fy = parseFinancialYear(p.fy) ?? financialYearOf(thisMonth);
-  const [sites, codes] = await Promise.all([openSites(shop, shopify, companyId), siteCodes(shop, companyId)]);
+  const [sites, codes] = await Promise.all([openSites(shop, shopify, companyId, p.only), siteCodes(shop, companyId)]);
   const siteIds = new Set(sites.map((s) => s.locationId));
+  const scoped = p.only ? { locationId: { in: [...siteIds] } } : {};
   const siteFilter = p.site && siteIds.has(p.site) ? p.site : null;
   const orderSites = (p.orderSites ?? []).filter((x) => siteIds.has(x));
   const inOrders = (loc: string) => (orderSites.length ? orderSites.includes(loc) : !siteFilter || loc === siteFilter);
@@ -74,7 +80,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
   const from = sydneyMonthRange(all[0]!).start;
   const to = sydneyMonthRange(all[all.length - 1]!).end;
   const orders = await prisma.tradeOrder.findMany({
-    where: { shop, companyId, createdAt: { gte: from, lt: to } },
+    where: { shop, companyId, ...scoped, createdAt: { gte: from, lt: to } },
     select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, unleashedStatus: true, buyerName: true, approverName: true, decidedAt: true },
     orderBy: { createdAt: "desc" },
   });
@@ -93,7 +99,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
   const secret = process.env.SHOPIFY_API_SECRET ?? "";
   const appUrl = (process.env.SHOPIFY_APP_URL ?? "").replace(/\/$/, "");
   const waiting = await prisma.tradeOrder.findMany({
-    where: { shop, companyId, status: "awaiting-approval" },
+    where: { shop, companyId, ...scoped, status: "awaiting-approval" },
     orderBy: { createdAt: "asc" },
     select: { id: true, siteName: true, buyerName: true, poNumber: true, goodsExGst: true, createdAt: true, draftOrderName: true },
   });
@@ -128,7 +134,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
       po: o.poNumber,
       goodsExGst: Number(o.goodsExGst.toString()),
       placed: o.createdAt.toISOString(),
-      reviewUrl: secret && appUrl ? `${appUrl}/approvals/${o.id}?t=${approvalToken(o.id, secret)}` : null,
+      reviewUrl: secret && appUrl ? `${appUrl}/approvals/${o.id}?t=${approvalToken(o.id, secret, 30, Date.now(), p.who)}` : null,
     })),
     year: (() => {
       const list = siteFilter ? sites.filter((s) => s.locationId === siteFilter) : sites;
@@ -174,7 +180,7 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
     orders: await (async () => {
       const list = range
       ? await prisma.tradeOrder.findMany({
-          where: { shop, companyId, createdAt: { gte: range.start, lt: range.end }, ...(orderSites.length ? { locationId: { in: orderSites } } : siteFilter ? { locationId: siteFilter } : {}) },
+          where: { shop, companyId, ...scoped, createdAt: { gte: range.start, lt: range.end }, ...(orderSites.length ? { locationId: { in: orderSites } } : siteFilter ? { locationId: siteFilter } : {}) },
           select: { id: true, locationId: true, siteName: true, createdAt: true, goodsExGst: true, status: true, poNumber: true, draftOrderName: true, unleashedOrderNumber: true, unleashedStatus: true, buyerName: true },
           orderBy: { createdAt: "desc" },
           take: 200,
@@ -196,13 +202,13 @@ export async function budgetsView(shop: string, shopify: ShopifyGraphql, company
     orderSites,
     exportUrl: appUrl && secret
       ? exportUrl(appUrl, secret, {
-          kind: "orders", shop, company: companyId, fy: fy.key,
+          kind: "orders", shop, company: companyId, fy: fy.key, who: p.only ? p.who ?? "" : "",
           ...(orderSites.length ? { sites: orderSites.join(",") } : { site: siteFilter ?? "" }),
           ...(range ? { from: range.from ?? "", to: range.to ?? "" } : {}),
         })
       : null,
-    budgetsExportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "budgets", shop, company: companyId, quarter: quarter.key }) : null,
-    yearExportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "year", shop, company: companyId, fy: fy.key, site: siteFilter ?? "" }) : null,
+    budgetsExportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "budgets", shop, company: companyId, quarter: quarter.key, who: p.only ? p.who ?? "" : "" }) : null,
+    yearExportUrl: appUrl && secret ? exportUrl(appUrl, secret, { kind: "year", shop, company: companyId, fy: fy.key, site: siteFilter ?? "", who: p.only ? p.who ?? "" : "" }) : null,
   };
 }
 
@@ -230,7 +236,7 @@ export async function saveSiteBudgets(
 
 // ---------- CSV downloads (opened in a new tab, so they carry a signed, 15-minute link instead of a session token)
 
-const EXPORT_KEYS = ["kind", "shop", "company", "fy", "site", "sites", "quarter", "from", "to", "exp"] as const;
+const EXPORT_KEYS = ["kind", "shop", "company", "fy", "site", "sites", "quarter", "from", "to", "who", "exp"] as const;
 
 function sign(secret: string, q: URLSearchParams) {
   return createHmac("sha256", secret).update(`export:${EXPORT_KEYS.map((k) => q.get(k) ?? "").join("|")}`).digest("base64url");
@@ -253,9 +259,9 @@ export function verifyExport(secret: string, q: URLSearchParams): boolean {
 }
 
 /** The company's open sites with their budgets for a quarter, as the budgets CSV. */
-export async function exportBudgetsCsv(shop: string, shopify: ShopifyGraphql, companyId: string, quarterKey: string | null) {
+export async function exportBudgetsCsv(shop: string, shopify: ShopifyGraphql, companyId: string, quarterKey: string | null, only: string[] | null = null) {
   const quarter = parseQuarter(quarterKey) ?? quarterOf(sydneyMonth(new Date()));
-  const [sites, codes] = await Promise.all([openSites(shop, shopify, companyId), siteCodes(shop, companyId)]);
+  const [sites, codes] = await Promise.all([openSites(shop, shopify, companyId, only), siteCodes(shop, companyId)]);
   const rows = await prisma.siteBudget.findMany({ where: { shop, companyId, month: { in: ["default", ...quarter.months] } } });
   const val = (loc: string, m: string) => {
     const r = rows.find((x) => x.locationId === loc && x.month === m);
@@ -269,9 +275,9 @@ export async function exportBudgetsCsv(shop: string, shopify: ShopifyGraphql, co
 }
 
 /** Imports a budgets CSV for the company's open sites (matched by Site ID, then name). */
-export async function importBudgetsCsv(shop: string, shopify: ShopifyGraphql, companyId: string, text: string, by: string) {
+export async function importBudgetsCsv(shop: string, shopify: ShopifyGraphql, companyId: string, text: string, by: string, only: string[] | null = null) {
   const rows = readBudgetCsv(text); // throws on bad amounts / missing columns: nothing saved
-  const sites = await openSites(shop, shopify, companyId);
+  const sites = await openSites(shop, shopify, companyId, only);
   const byId = new Map(sites.map((x) => [x.locationId, x]));
   const byName = new Map(sites.map((x) => [x.name.trim().toLowerCase(), x]));
   let updated = 0;
@@ -291,13 +297,13 @@ export async function importBudgetsCsv(shop: string, shopify: ShopifyGraphql, co
  * repeated on each row, the product code and description in their own columns, and the Shopify
  * product type.
  */
-export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId: string, fyKey: string, site: string | null, sites: string[] = [], dates: { from?: string | null; to?: string | null } = {}): Promise<{ filename: string; csv: string }> {
+export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId: string, fyKey: string, site: string | null, sites: string[] = [], dates: { from?: string | null; to?: string | null } = {}, only: string[] | null = null): Promise<{ filename: string; csv: string }> {
   const fy = parseFinancialYear(fyKey) ?? financialYearOf(sydneyMonth(new Date()));
   const range = parseDateRange(dates.from, dates.to);
   const from = range ? range.start : sydneyMonthRange(fy.months[0]!).start;
   const to = range ? range.end : sydneyMonthRange(fy.months[11]!).end;
   const orders = await prisma.tradeOrder.findMany({
-    where: { shop, companyId, createdAt: { gte: from, lt: to }, ...(sites.length ? { locationId: { in: sites } } : site ? { locationId: site } : {}) },
+    where: { shop, companyId, ...(only ? { locationId: { in: only } } : {}), createdAt: { gte: from, lt: to }, ...(sites.length ? { locationId: { in: sites } } : site ? { locationId: site } : {}) },
     orderBy: { createdAt: "asc" },
   });
   type Line = { variantId?: string; sku: string; title?: string; quantity: number; unitExGst: number; lineExGst: number };
@@ -356,8 +362,8 @@ export async function exportCsv(shop: string, shopify: ShopifyGraphql, companyId
 }
 
 /** Year summary report: month-by-month budget vs ordered, then each site's totals for the year. */
-export async function exportYearCsv(shop: string, shopify: ShopifyGraphql, companyId: string, fyKey: string | null, site: string | null) {
-  const v = await budgetsView(shop, shopify, companyId, { fy: fyKey, site, perSite: true });
+export async function exportYearCsv(shop: string, shopify: ShopifyGraphql, companyId: string, fyKey: string | null, site: string | null, only: string[] | null = null) {
+  const v = await budgetsView(shop, shopify, companyId, { fy: fyKey, site, perSite: true, only });
   const y = v.year;
   const cell = (x: unknown) => {
     const t = String(x ?? "");

@@ -12,10 +12,12 @@ export { PoError };
 
 type SoBody = { CustomerRef?: string | null };
 
-export async function addPoToOrder(shop: string, buyer: BuyerContext, isAdmin: boolean, orderId: string, rawPo: unknown) {
+/** @param admin true for a head-office admin of every site, or the sites a head-office admin looks after. */
+export async function addPoToOrder(shop: string, buyer: BuyerContext, admin: boolean | string[], orderId: string, rawPo: unknown) {
   const po = cleanPo(rawPo);
   const order = await prisma.tradeOrder.findFirst({ where: { id: String(orderId), shop, companyId: buyer.companyId } });
   if (!order) throw new PoError("That order couldn't be found");
+  const isAdmin = admin === true || (Array.isArray(admin) && admin.includes(order.locationId));
   if (!mayAddPo(order, { customerId: buyer.customerId, isAdmin })) {
     throw new PoError(isAdmin || order.customerId === buyer.customerId ? "This order already has a PO number" : "Only the person who placed this order or your head-office admin can add its PO number");
   }

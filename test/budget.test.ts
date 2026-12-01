@@ -9,7 +9,10 @@ import { UnleashedError } from "../src/unleashed/client.ts";
 import type { EmailMessage } from "../src/email/postmark.ts";
 import {
   clearSettingsCache,
+  headOfficeScope,
   isHeadOfficeAdmin,
+  parseHeadOfficeAdmins,
+  writeHeadOfficeAdmins,
   OrderError,
   placeTradeOrder,
   type OrderDeps,
@@ -242,6 +245,42 @@ test("several head-office admins: each gets their own link; whoever decides is r
   const d = await decideOrder(deps(), r.orderId, "approve", null, undefined, { name: "Omar Office", email: "omar@assetlink.example" });
   assert.equal(d.order.approverName, "Omar Office");
   assert.match(emails[0]!.text, /approved by Omar Office/);
+});
+
+test("head-office admins of only some sites: only their sites' approvals; no company settings", async () => {
+  const OTHER = "gid://shopify/CompanyLocation/8";
+  extraAdmins = JSON.stringify([{ id: "gid://shopify/CompanyContact/2", sites: [OTHER] }]);
+  budgets.budgets.set(`${SITE}|default`, 10);
+  emails = [];
+  const r = await order(5); // SITE isn't Omar's
+  assert.equal(r.approverName, "Hannah Head");
+  assert.deepEqual(emails.filter((e) => e.tag === "approval-request").map((e) => e.to), ["hannah@assetlink.example"]);
+  const omar = "omar@assetlink.example";
+  assert.deepEqual(await headOfficeScope(deps(), buyer.companyId, omar), { sites: [OTHER] });
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, omar, OTHER), true);
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, omar, SITE), false);
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, omar), false); // company-wide settings
+  assert.equal(await isHeadOfficeAdmin(deps(), buyer.companyId, "hannah@assetlink.example"), true);
+
+  extraAdmins = JSON.stringify([{ id: "gid://shopify/CompanyContact/2", sites: [SITE, OTHER] }]);
+  emails = [];
+  await order(5);
+  assert.deepEqual(emails.filter((e) => e.tag === "approval-request").map((e) => e.to), ["hannah@assetlink.example", omar]);
+});
+
+test("head-office admin list: plain ids = all sites, objects = some sites; junk dropped", () => {
+  const v = parseHeadOfficeAdmins(JSON.stringify([
+    "gid://shopify/CompanyContact/2",
+    { id: "gid://shopify/CompanyContact/3", sites: ["gid://shopify/CompanyLocation/1", "bad", "gid://shopify/CompanyLocation/1"] },
+    { id: "nope" },
+    42,
+  ]));
+  assert.deepEqual(v, [
+    { id: "gid://shopify/CompanyContact/2", sites: null },
+    { id: "gid://shopify/CompanyContact/3", sites: ["gid://shopify/CompanyLocation/1"] },
+  ]);
+  assert.deepEqual(parseHeadOfficeAdmins(writeHeadOfficeAdmins(v)), v);
+  assert.deepEqual(parseHeadOfficeAdmins("not json"), []);
 });
 
 test("an extra head-office admin's own over-budget order isn't held", async () => {
