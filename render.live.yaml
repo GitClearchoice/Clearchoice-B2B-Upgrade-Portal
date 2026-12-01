@@ -33,6 +33,11 @@ services:
   - type: web
     name: clearchoice-b2b-live
     runtime: node
+    # Don't rebuild for documentation-only changes (handover notes, guides, emails).
+    buildFilter:
+      ignoredPaths:
+        - "**/*.md"
+        - "docs/**"
     region: singapore
     plan: starter
     buildCommand: npm ci --include=dev && npm run build
@@ -76,6 +81,11 @@ services:
   - type: cron
     name: clearchoice-b2b-live-sync
     runtime: node
+    # Don't rebuild for documentation-only changes (handover notes, guides, emails).
+    buildFilter:
+      ignoredPaths:
+        - "**/*.md"
+        - "docs/**"
     region: singapore
     plan: starter
     schedule: "0 15 * * *"
