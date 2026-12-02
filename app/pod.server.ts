@@ -13,14 +13,17 @@ import { podEmail } from "../src/email/templates.ts";
 
 export { PodError };
 
-type UInvoice = { InvoiceNumber?: string; InvoiceStatus?: string | null; OrderNumber?: string; SalesOrderNumber?: string; DeliveryName?: string | null; Customer?: { CustomerCode?: string; CustomerName?: string | null } | null };
-type USo = { OrderNumber?: string; DeliveryName?: string | null; Customer?: { CustomerCode?: string; CustomerName?: string | null } | null };
+type UCustomerRef = { CustomerCode?: string; CustomerName?: string | null; Guid?: string | null };
+type UInvoice = { InvoiceNumber?: string; InvoiceStatus?: string | null; OrderNumber?: string; SalesOrderNumber?: string; DeliveryName?: string | null; Customer?: UCustomerRef | null };
+type USo = { OrderNumber?: string; DeliveryName?: string | null; Customer?: UCustomerRef | null };
 
 export interface Docket {
   invoiceNumber: string | null;
   invoiceStatus: string | null; // Completed, Parked…
   salesOrderNumber: string | null;
   customerCode: string | null;
+  /** The Unleashed customer's Guid (read the customer by it: codes with spaces break Unleashed's search). */
+  customerGuid: string | null;
   customerName: string | null;
   deliveryName: string | null;
   tradeOrder: { id: string; shop: string; companyId: string; companyName: string; locationId: string; siteName: string } | null;
@@ -90,6 +93,7 @@ export async function lookupDocket(raw: unknown): Promise<Docket> {
     invoiceStatus: inv?.InvoiceStatus ?? null,
     salesOrderNumber: so,
     customerCode: src.Customer?.CustomerCode ?? null,
+    customerGuid: src.Customer?.Guid ?? null,
     customerName: src.Customer?.CustomerName ?? order?.companyName ?? null,
     deliveryName: src.DeliveryName ?? order?.siteName ?? null,
     tradeOrder: order ? { id: order.id, shop: order.shop, companyId: order.companyId, companyName: order.companyName, locationId: order.locationId, siteName: order.siteName } : null,
@@ -121,6 +125,65 @@ async function siteManagerEmails(shopify: ShopifyGraphql, locationId: string): P
     after = ra.pageInfo.endCursor;
   }
   return out;
+}
+
+const SITE_BY_NAME = `#graphql
+  query PodSiteByName($q: String!) {
+    companyLocations(first: 25, query: $q) {
+      nodes {
+        id
+        name
+        code: metafield(namespace: "unleashed", key: "customer_code") { value }
+        company { id code: metafield(namespace: "unleashed", key: "customer_code") { value } }
+      }
+    }
+  }`;
+
+const COMPANY_BY_CODE = `#graphql
+  query PodCompany($q: String!) { companies(first: 5, query: $q) { nodes { id code: metafield(namespace: "unleashed", key: "customer_code") { value } } } }`;
+
+const norm = (x: string | null | undefined) => (x ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * For a delivery that wasn't a portal order: the portal people for its customer, if that customer is set up in
+ * the portal. The site (matched by delivery name and Unleashed code) → its site managers and head-office
+ * admins; just the company → its head-office admins.
+ */
+async function portalPeopleFor(shopify: ShopifyGraphql, code: string, deliveryName: string | null): Promise<string[]> {
+  type Loc = { id: string; name: string; code: { value: string } | null; company: { id: string; code: { value: string } | null } };
+  if (deliveryName) {
+    const d = await shopify<{ companyLocations: { nodes: Loc[] } }>(SITE_BY_NAME, { q: `name:"${deliveryName.replace(/["\\]/g, " ")}"` });
+    const loc = d.companyLocations.nodes.find((l) => norm(l.name) === norm(deliveryName) && (l.code?.value ?? l.company.code?.value) === code);
+    if (loc) {
+      const [managers, admins] = await Promise.all([siteManagerEmails(shopify, loc.id), findApprovers(orderDeps(shopify), loc.company.id, loc.id)]);
+      return uniqueEmails([...managers, ...admins.map((a) => a.email)]);
+    }
+  }
+  const c = await shopify<{ companies: { nodes: { id: string; code: { value: string } | null }[] } }>(COMPANY_BY_CODE, { q: `external_id:"${code.replace(/\s+/g, "_").replace(/["\\]/g, "")}"` });
+  const company = c.companies.nodes.find((n) => n.code?.value === code);
+  if (!company) return [];
+  return uniqueEmails((await findApprovers(orderDeps(shopify), company.id)).map((a) => a.email));
+}
+
+/** The Unleashed customer's email(s): the customer record, else its contacts. */
+async function unleashedCustomerEmails(guid: string | null, code: string): Promise<string[]> {
+  const client = unleashed();
+  type UCust = { CustomerCode?: string; Email?: string | null; EmailCC?: string | null };
+  let cust: UCust | undefined;
+  if (guid) {
+    const r = await client.get<{ Items?: UCust[] } & UCust>(`/Customers/${guid}`);
+    cust = r.Items ? r.Items[0] : r;
+  } else {
+    cust = ((await client.get<{ Items?: UCust[] }>("/Customers/1", { customerCode: code })).Items ?? []).find((c) => c.CustomerCode === code);
+  }
+  const main = uniqueEmails([cust?.Email, ...(cust?.EmailCC ?? "").split(/[,;\s]+/)]);
+  if (main.length || !guid) return main;
+  try {
+    const r = await client.get<{ Items?: { EmailAddress?: string | null; Email?: string | null }[] }>(`/Customers/${guid}/Contacts`);
+    return uniqueEmails((r.Items ?? []).map((x) => x.EmailAddress ?? x.Email));
+  } catch {
+    return [];
+  }
 }
 
 async function defaultShop(): Promise<string> {
@@ -170,8 +233,14 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
       const [managers, admins] = await Promise.all([siteManagerEmails(shopify, d.tradeOrder.locationId), findApprovers(orderDeps(shopify), d.tradeOrder.companyId, d.tradeOrder.locationId)]);
       to = uniqueEmails([...managers, ...admins.map((a) => a.email)]);
     } else if (d.customerCode) {
-      const r = await unleashed().get<{ Items?: { CustomerCode?: string; Email?: string | null }[] }>("/Customers/1", { customerCode: d.customerCode });
-      to = uniqueEmails([(r.Items ?? []).find((c) => c.CustomerCode === d.customerCode)?.Email]);
+      try {
+        const { admin } = await unauthenticated.admin(shop);
+        to = await portalPeopleFor(graphqlFor(admin), d.customerCode, d.deliveryName);
+      } catch (e) {
+        console.warn(`[pod] portal lookup for ${d.customerCode}: ${(e as Error).message}`);
+      }
+      if (!to.length) to = await unleashedCustomerEmails(d.customerGuid, d.customerCode);
+      console.log(`[pod] ${d.invoiceNumber ?? d.salesOrderNumber} (${d.customerCode}, ${d.deliveryName ?? "no delivery name"}): customer emails ${to.length ? to.join(", ") : "none found"}`);
     }
   } catch (e) {
     console.error(`[pod] couldn't work out who to email for ${d.invoiceNumber ?? d.salesOrderNumber}: ${(e as Error).message}`);
