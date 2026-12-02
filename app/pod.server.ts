@@ -198,12 +198,14 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
     { name: `POD-${ref}.pdf`, contentType: "application/pdf", content: pdf },
     ...photos.map((p, i) => ({ name: `POD-${ref}-photo-${i + 1}.${p.mime === "image/png" ? "png" : p.mime === "image/webp" ? "webp" : "jpg"}`, contentType: p.mime, content: p.bytes })),
   ];
-  // Postmark allows 10 MB a message: if the photos are too big, send the PDF link only.
+  // Postmark allows 10 MB a message, counted after base64 (a third bigger): if the files are too big, send the
+  // PDF link only.
   const size = attachments.reduce((n, a) => n + a.content.length, 0);
+  if (size >= 7 * 1024 * 1024) console.warn(`[pod] ${ref}: files are ${Math.round(size / 1024)} KB, too big to attach; emailing the PDF link only`);
   const sent: string[] = [];
   for (const addr of to) {
     try {
-      await emailer().send({ to: addr, subject: e.subject, html: e.html, text: e.text, tag: "pod", attachments: size < 9 * 1024 * 1024 ? attachments : [] });
+      await emailer().send({ to: addr, subject: e.subject, html: e.html, text: e.text, tag: "pod", attachments: size < 7 * 1024 * 1024 ? attachments : [] });
       sent.push(addr);
     } catch (err) {
       console.error(`[pod] email to ${addr}: ${(err as Error).message}`);
