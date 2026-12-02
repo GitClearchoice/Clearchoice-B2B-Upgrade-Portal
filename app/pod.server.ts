@@ -178,6 +178,8 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
   }
   const toStaff = !to.length;
   if (toStaff) to = uniqueEmails([process.env.STAFF_EMAIL]);
+  // Clearchoice always gets a copy too (POD_COPY_TO: comma-separated addresses).
+  to = uniqueEmails([...to, ...(process.env.POD_COPY_TO ?? "").split(/[,;\s]+/)]);
 
   const ref = d.invoiceNumber ?? d.salesOrderNumber ?? "delivery";
   const pdf = await podPdf(pod.id);
