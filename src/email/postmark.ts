@@ -41,10 +41,13 @@ export class PostmarkSender implements EmailSender {
         MessageStream: this.opts.messageStream ?? "outbound",
       }),
     });
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      throw new Error(`Postmark ${res.status}: ${body.slice(0, 300)}`);
-    }
+    const body = await res.text().catch(() => "");
+    if (!res.ok) throw new Error(`Postmark ${res.status}: ${body.slice(0, 300)}`);
+    // A 200 reply should carry ErrorCode 0 and the MessageID (logged, to match messages with Postmark's Activity).
+    let r: { ErrorCode?: number; Message?: string; MessageID?: string; To?: string } = {};
+    try { r = JSON.parse(body); } catch { /* not JSON */ }
+    if (r.ErrorCode) throw new Error(`Postmark ${res.status} ErrorCode ${r.ErrorCode}: ${r.Message ?? body.slice(0, 300)}`);
+    console.log(`[email] Postmark accepted "${msg.subject}" to ${msg.to}: MessageID ${r.MessageID ?? "(none)"}${r.Message && r.Message !== "OK" ? ` (${r.Message})` : ""}`);
   }
 }
 
