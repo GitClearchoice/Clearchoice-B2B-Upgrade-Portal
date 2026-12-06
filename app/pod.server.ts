@@ -224,7 +224,24 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
     },
   });
 
-  // Who to tell.
+  const customers = await customerRecipients(d, shop);
+  const toStaff = !customers.length;
+  // Clearchoice always gets a copy too (POD_COPY_TO: comma-separated addresses).
+  const to = uniqueEmails([...(toStaff ? [process.env.STAFF_EMAIL] : customers), ...staffCopies()]);
+  const sent = await sendPodEmail(pod.id, to, { toStaff });
+  const ref = d.invoiceNumber ?? d.salesOrderNumber ?? "delivery";
+  return { id: pod.id, reference: ref, deliveryName: d.deliveryName, customerName: d.customerName, emailed: sent.length, toStaff };
+}
+
+const staffCopies = () => (process.env.POD_COPY_TO ?? "").split(/[,;\s]+/);
+
+/** Clearchoice's own addresses (STAFF_EMAIL and POD_COPY_TO), lower case. */
+function staffAddresses(): Set<string> {
+  return new Set(uniqueEmails([process.env.STAFF_EMAIL, ...staffCopies()]).map((e) => e.toLowerCase()));
+}
+
+/** The customer's people to email for this delivery (none found = empty). */
+async function customerRecipients(d: Docket, shop: string): Promise<string[]> {
   let to: string[] = [];
   try {
     if (d.tradeOrder) {
@@ -245,27 +262,29 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
   } catch (e) {
     console.error(`[pod] couldn't work out who to email for ${d.invoiceNumber ?? d.salesOrderNumber}: ${(e as Error).message}`);
   }
-  const toStaff = !to.length;
-  if (toStaff) to = uniqueEmails([process.env.STAFF_EMAIL]);
-  // Clearchoice always gets a copy too (POD_COPY_TO: comma-separated addresses).
-  to = uniqueEmails([...to, ...(process.env.POD_COPY_TO ?? "").split(/[,;\s]+/)]);
+  return to;
+}
 
-  const ref = d.invoiceNumber ?? d.salesOrderNumber ?? "delivery";
+/** Emails a saved POD (details, PDF and photos) to each address; records who it reached. Returns them. */
+async function sendPodEmail(podId: string, to: string[], opts: { toStaff?: boolean } = {}): Promise<string[]> {
+  const pod = await prisma.pod.findUnique({ where: { id: podId }, include: { photos: { orderBy: { position: "asc" } } } });
+  if (!pod) throw new PodError("That proof of delivery can't be found");
+  const ref = pod.invoiceNumber ?? pod.salesOrderNumber ?? "delivery";
   const pdf = await podPdf(pod.id);
   const e = podEmail({
-    reference: [d.invoiceNumber && `Invoice ${d.invoiceNumber}`, d.salesOrderNumber && `Order ${d.salesOrderNumber}`].filter(Boolean).join(" · "),
-    customerName: d.customerName,
-    deliveryName: d.deliveryName,
+    reference: [pod.invoiceNumber && `Invoice ${pod.invoiceNumber}`, pod.salesOrderNumber && `Order ${pod.salesOrderNumber}`].filter(Boolean).join(" · "),
+    customerName: pod.customerName,
+    deliveryName: pod.deliveryName,
     deliveredAt: pod.createdAt,
-    driverName,
+    driverName: pod.driverName,
     note: pod.note,
-    photoCount: photos.length,
+    photoCount: pod.photos.length,
     pdfUrl: podPdfUrl(pod.id, 365),
-    staffNote: toStaff ? "No customer email was found for this delivery, so it's been sent to Clearchoice." : null,
+    staffNote: opts.toStaff ? "No customer email was found for this delivery, so it's been sent to Clearchoice." : null,
   });
   const attachments = [
     { name: `POD-${ref}.pdf`, contentType: "application/pdf", content: pdf },
-    ...photos.map((p, i) => ({ name: `POD-${ref}-photo-${i + 1}.${p.mime === "image/png" ? "png" : p.mime === "image/webp" ? "webp" : "jpg"}`, contentType: p.mime, content: p.bytes })),
+    ...pod.photos.map((p, i) => ({ name: `POD-${ref}-photo-${i + 1}.${p.mime === "image/png" ? "png" : p.mime === "image/webp" ? "webp" : "jpg"}`, contentType: p.mime, content: new Uint8Array(p.bytes) })),
   ];
   // Postmark allows 10 MB a message, counted after base64 (a third bigger): if the files are too big, send the
   // PDF link only.
@@ -280,8 +299,59 @@ export async function createPod(input: { docket: unknown; driverName: unknown; n
       console.error(`[pod] email to ${addr}: ${(err as Error).message}`);
     }
   }
-  await prisma.pod.update({ where: { id: pod.id }, data: { emailedTo: sent } });
-  return { id: pod.id, reference: ref, deliveryName: d.deliveryName, customerName: d.customerName, emailed: sent.length, toStaff };
+  const before = (pod.emailedTo as string[] | null) ?? [];
+  await prisma.pod.update({ where: { id: pod.id }, data: { emailedTo: uniqueEmails([...before, ...sent]) } });
+  return sent;
+}
+
+/** Whether a POD has reached anyone outside Clearchoice. */
+export function reachedCustomer(emailedTo: string[]): boolean {
+  const staff = staffAddresses();
+  return emailedTo.some((e) => !staff.has(e.toLowerCase()));
+}
+
+/**
+ * Sends a POD again to the customer's people (worked out afresh; not Clearchoice's copies, and not anyone it
+ * already reached). For PODs sent before the customer could be emailed.
+ */
+export async function resendPodToCustomer(podId: string): Promise<{ reference: string; sent: string[]; found: number }> {
+  const pod = await prisma.pod.findUnique({ where: { id: podId }, select: { shop: true, invoiceNumber: true, salesOrderNumber: true, emailedTo: true } });
+  if (!pod) throw new PodError("That proof of delivery can't be found");
+  const reference = pod.invoiceNumber ?? pod.salesOrderNumber ?? "delivery";
+  const d = await lookupDocket(pod.invoiceNumber ?? pod.salesOrderNumber);
+  const already = new Set(((pod.emailedTo as string[] | null) ?? []).map((e) => e.toLowerCase()));
+  const staff = staffAddresses();
+  const customers = (await customerRecipients(d, pod.shop)).filter((e) => !staff.has(e.toLowerCase()));
+  const to = customers.filter((e) => !already.has(e.toLowerCase()));
+  const sent = to.length ? await sendPodEmail(podId, to) : [];
+  console.log(`[pod] resend ${reference}: customer emails ${customers.join(", ") || "none found"}; sent to ${sent.join(", ") || "nobody"}`);
+  return { reference, sent, found: customers.length };
+}
+
+let resendAllRunning = false;
+
+/** Resends, one at a time in the background, every POD of the shop that hasn't reached a customer. */
+export async function resendAllToCustomers(shop: string): Promise<{ started: boolean; count: number }> {
+  const pods = await prisma.pod.findMany({ where: { shop }, orderBy: { createdAt: "asc" }, select: { id: true, emailedTo: true } });
+  const todo = pods.filter((p) => !reachedCustomer((p.emailedTo as string[] | null) ?? [])).map((p) => p.id);
+  if (resendAllRunning || !todo.length) return { started: false, count: todo.length };
+  resendAllRunning = true;
+  void (async () => {
+    let reached = 0;
+    try {
+      for (const id of todo) {
+        try {
+          if ((await resendPodToCustomer(id)).sent.length) reached++;
+        } catch (e) {
+          console.error(`[pod] resend ${id}: ${(e as Error).message}`);
+        }
+      }
+    } finally {
+      resendAllRunning = false;
+      console.log(`[pod] resend all: ${reached} of ${todo.length} reached a customer`);
+    }
+  })();
+  return { started: true, count: todo.length };
 }
 
 /** PODs for the given portal orders (for My orders / Orders). */
