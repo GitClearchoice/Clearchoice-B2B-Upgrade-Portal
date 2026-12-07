@@ -51,6 +51,17 @@ it all with the block below. (Everything else in the file stays.)
           .header__icons .cc-hicon > :first-child { flex-basis: 26px; height: 26px !important; min-height: 26px; }
           .header__icons .cc-hicon svg { width: 26px !important; height: 26px !important; }
         }
+        /* Account (logged in): Shopify's account button (round initial) is taller than our icons and can't be
+           styled inside, so pin it and the word to the same lines as Lists and Cart */
+        .header__icons .cc-hicon.cc-hicon--account { position: relative !important; width: 66px; min-width: 66px; }
+        .header__icons .cc-hicon.cc-hicon--account > shopify-account { position: absolute !important; top: 21px !important; left: 50% !important; transform: translate(-50%, -50%) !important; width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; line-height: 0; }
+        .header__icons .cc-hicon.cc-hicon--account > .cc-hicon__label { position: absolute !important; top: 42px !important; left: 0; right: 0; text-align: center; margin: 0 !important; }
+        .header__icons .cc-hicon.cc-hicon--account .account-button__fallback { display: none !important; }
+        @media (max-width: 767px) {
+          .header__icons .cc-hicon.cc-hicon--account { width: 46px; min-width: 46px; }
+          .header__icons .cc-hicon.cc-hicon--account > shopify-account { top: 17px !important; }
+          .header__icons .cc-hicon.cc-hicon--account > .cc-hicon__label { top: 36px !important; }
+        }
       {%- endstyle -%}
 
       {%- if shop.customer_accounts_enabled -%}
