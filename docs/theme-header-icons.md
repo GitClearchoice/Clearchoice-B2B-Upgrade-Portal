@@ -1,0 +1,169 @@
+# Theme: big labelled header icons (Sign in · Lists · Cart)
+
+Like Bunnings: larger icons with bold words under them, and a new **Lists** icon.
+
+| Who | Account icon | Lists icon | Cart icon |
+|---|---|---|---|
+| Logged out | **Sign in** (opens sign-in) | **Lists** → sign-in page | **Cart** |
+| Retail customer | **Account** | hidden (lists are for trade accounts) | **Cart** |
+| Trade buyer | **Account** | **Lists** → Company Management → Shopping lists | **Cart** |
+
+Theme: Enterprise (Clean Canvas), file `sections/header.liquid`. First make a backup: Online Store → Themes →
+⋯ on the live theme → **Duplicate**.
+
+## 1. Replace the icons (theme → ⋯ → Edit code → `sections/header.liquid`)
+
+Find the line
+
+```liquid
+      {%- if shop.customer_accounts_enabled -%}
+```
+
+Select from that line **down to and including** the cart's closing `</a>` (the `</a>` straight after the
+`cart-icon-bubble` part, just before `    </div>` and `{%- if section.settings.menu != blank -%}`), and replace
+it all with the block below. (Everything else in the file stays.)
+
+```liquid
+      {%- comment -%}
+        Clearchoice: big labelled icons (Sign in / Account, Lists, Cart). See docs/theme-header-icons.md.
+      {%- endcomment -%}
+      {%- style -%}
+        .header__icons .cc-hicon { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; width: auto; height: auto; min-width: 66px; padding: 6px 8px; margin: 0 2px; border-radius: 12px; color: inherit; text-decoration: none; position: relative; }
+        .header__icons .cc-hicon:hover { background: rgba(255, 255, 255, 0.14); }
+        .header__icons .cc-hicon .header__icon { padding: 0; margin: 0; width: auto; height: auto; }
+        .header__icons .cc-hicon svg { width: 30px; height: 30px; }
+        .header__icons .cc-hicon__label { display: block; font-size: 14px; font-weight: 700; line-height: 1.1; color: inherit; white-space: nowrap; text-decoration: none; }
+        .header__icons .cc-hicon .header__cart-count { background: #e40046 !important; color: #fff !important; top: 0; right: 8px; font-weight: 700; }
+        @media (max-width: 767px) {
+          .header__icons .cc-hicon { min-width: 46px; padding: 4px; margin: 0; }
+          .header__icons .cc-hicon svg { width: 26px; height: 26px; }
+          .header__icons .cc-hicon__label { font-size: 11px; }
+        }
+      {%- endstyle -%}
+
+      {%- if shop.customer_accounts_enabled -%}
+        <div class="cc-hicon cc-hicon--account">
+          {%- if section.settings.enable_customer_account_component -%}
+            {%- comment -%}
+              Account popup menu: none when logged out; trade buyers get the trade menu (Company Management),
+              retail customers the retail menu. Both menus end with a "Log out" link (/account/logout).
+            {%- endcomment -%}
+            {%- liquid
+              assign account_menu = blank
+              if customer
+                if customer.b2b?
+                  assign account_menu = section.settings.customer_account_menu_trade | default: section.settings.customer_account_menu
+                else
+                  assign account_menu = section.settings.customer_account_menu_retail | default: section.settings.customer_account_menu
+                endif
+              endif
+            -%}
+            <shopify-account{% if account_menu != blank %} menu="{{ account_menu }}"{% endif %}>
+              {%- if customer -%}
+                <div class="account-button__fallback"></div>
+              {%- else -%}
+                <div slot="signed-out-avatar">
+                  <span class="header__icon">
+                    {% render 'icon-customer' %}
+                    <span class="visually-hidden">{{ 'sections.header.account' | t }}</span>
+                  </span>
+                </div>
+              {%- endif -%}
+            </shopify-account>
+          {%- else -%}
+            <a class="header__icon" href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}">
+              {% render 'icon-customer' %}
+            </a>
+          {%- endif -%}
+          <a class="cc-hicon__label" href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}">
+            {%- if customer -%}Account{%- else -%}Sign in{%- endif -%}
+          </a>
+        </div>
+      {%- endif -%}
+
+      {%- liquid
+        assign cc_lists_url = blank
+        if customer
+          if customer.b2b?
+            assign cc_lists_url = section.settings.lists_url | default: routes.account_url
+          endif
+        else
+          assign cc_lists_url = routes.account_login_url
+        endif
+      -%}
+      {%- if cc_lists_url != blank -%}
+        <a class="cc-hicon" href="{{ cc_lists_url }}">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4.5"/></svg>
+          <span class="cc-hicon__label">Lists</span>
+        </a>
+      {%- endif -%}
+
+      <a class="header__icon cc-hicon{% if settings.cart_shaking and cart != empty %} header__icon--cart-shake has-motion{% endif %} relative" id="cart-icon" href="{{ routes.cart_url }}"{% if settings.cart_shaking and cart != empty %} data-shake-frequency="{{ settings.cart_shaking_frequency }}"{% endif %}{% if settings.preload_links %} data-no-instant{% endif %}>
+        {%- if settings.cart_icon == 'bag' -%}
+          {%- render 'icon-bag' -%}
+          <span class="visually-hidden">{{ 'sections.header.bag' | t }}</span>
+        {%- elsif settings.cart_icon == 'basket' -%}
+          {%- render 'icon-basket' -%}
+          <span class="visually-hidden">{{ 'sections.header.basket' | t }}</span>
+        {%- else -%}
+          {%- render 'icon-cart' -%}
+          <span class="visually-hidden">{{ 'sections.header.cart' | t }}</span>
+        {%- endif -%}
+
+        <div id="cart-icon-bubble">
+          {%- if cart != empty -%}
+            <div class="header__cart-count absolute bg-theme-text text-theme-bg text-center">
+              {%- if cart.item_count < 10000 -%}
+                <span aria-hidden="true" class="header__cart-count-number">{{ cart.item_count }}</span>
+              {%- endif -%}
+              <span class="visually-hidden">{{ 'sections.header.cart_count' | t: count: cart.item_count }}</span>
+            </div>
+          {%- endif -%}
+        </div>
+        <span class="cc-hicon__label" aria-hidden="true">Cart</span>
+      </a>
+```
+
+## 2. Add the Lists link setting (same file, `{% schema %}` near the bottom)
+
+Find the `customer_account_menu_retail` block:
+
+```json
+    {
+      "visible_if": "{{ section.settings.enable_customer_account_component }}",
+      "type": "link_list",
+      "id": "customer_account_menu_retail",
+      "label": "Account menu for retail customers",
+      "info": "Shown in the account popup to retail customers. Include a Log out link (/account/logout)."
+    },
+```
+
+and add this directly after it:
+
+```json
+    {
+      "type": "url",
+      "id": "lists_url",
+      "label": "Lists icon link for trade buyers",
+      "info": "The Company Management page address with ?view=lists on the end. Logged-out visitors go to sign in; retail customers don't see the icon."
+    },
+```
+
+**Save.**
+
+## 3. Set the link (theme editor → Header)
+
+Customize → click the **Header** → **Lists icon link for trade buyers** →
+
+```
+https://shopify.com/70151110968/account/pages/01a229a5-0c23-7e78-99f0-612a125dae98?view=lists
+```
+
+**Save.**
+
+## Check
+- Logged out: Sign in · Lists · Cart, larger, with the words under them; Lists goes to sign in.
+- Trade buyer: Account · Lists · Cart; Lists opens Company Management on Shopping lists; cart count in red.
+- Retail customer: Account · Cart.
+- Phone: all fit on one line (smaller words).
+- If it looks wrong: Themes → your backup copy → Publish, or undo the file (Edit code → header.liquid → "Older versions").
