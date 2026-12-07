@@ -66,7 +66,7 @@ it all with the block below. (Everything else in the file stays.)
             <shopify-account{% if account_menu != blank %} menu="{{ account_menu }}"{% endif %}>
               <div class="account-button__fallback"></div>
             </shopify-account>
-            <a class="cc-hicon__label" href="{{ routes.account_url }}">Account</a>
+            <a class="cc-hicon__label" href="{% if customer.b2b? and section.settings.lists_url != blank %}{{ section.settings.lists_url | split: '?' | first }}{% else %}{{ routes.account_url }}{% endif %}">Account</a>
           </div>
         {%- else -%}
           <a class="cc-hicon" href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}">
@@ -158,7 +158,9 @@ https://shopify.com/70151110968/account/pages/01a229a5-0c23-7e78-99f0-612a125dae
 
 ## Check
 - Logged out: Sign in · Lists · Cart, larger, with the words under them; Lists goes to sign in.
-- Trade buyer: Account · Lists · Cart; Lists opens Company Management on Shopping lists; cart count in red.
+- Trade buyer: Account · Lists · Cart; Lists opens Company Management on Shopping lists; the word Account opens
+  Company Management (Shopify always opens the account on Orders, and that can't be changed, so this is the way round
+  it); cart count in red.
 - Retail customer: Account · Cart.
 - Phone: all fit on one line (smaller words).
 - If it looks wrong: Themes → your backup copy → Publish, or undo the file (Edit code → header.liquid → "Older versions").
