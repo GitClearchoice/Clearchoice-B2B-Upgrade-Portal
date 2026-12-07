@@ -8,7 +8,7 @@ Like Bunnings: larger icons with bold words under them, and a new **Lists** icon
 | Retail customer | **Account** | hidden (lists are for trade accounts) | **Cart** |
 | Trade buyer | **Account** | **Lists** → Company Management → Shopping lists | **Cart** |
 
-Theme: Enterprise (Clean Canvas), file `sections/header.liquid`. First make a backup: Online Store → Themes →
+Theme: Enterprise (Clean Canvas), file `sections/header.liquid`. Done 7 Dec on a copy of the live theme (final version below; logged-out Sign in is a plain link like Lists, because Shopify's account component adds spacing that can't be styled). First make a backup: Online Store → Themes →
 ⋯ on the live theme → **Duplicate**.
 
 ## 1. Replace the icons (theme → ⋯ → Edit code → `sections/header.liquid`)
@@ -39,46 +39,41 @@ it all with the block below. (Everything else in the file stays.)
           .header__icons .cc-hicon svg { width: 26px; height: 26px; }
           .header__icons .cc-hicon__label { font-size: 11px; }
         }
+        /* Same box for all three, so icons and words line up exactly (the theme adds its own spacing) */
+        .header__icons { align-items: center !important; }
+        .header__icons .cc-hicon { box-sizing: border-box; height: 66px !important; justify-content: flex-start !important; padding: 6px 8px !important; margin: 0 2px !important; top: auto !important; vertical-align: top; }
+        .header__icons .cc-hicon > :first-child { flex: 0 0 30px; height: 30px !important; min-height: 30px; margin: 0 !important; padding: 0 !important; position: static !important; top: auto !important; transform: none !important; }
+        .header__icons .cc-hicon svg { display: block; width: 30px !important; height: 30px !important; margin: 0 !important; }
+        .header__icons .cc-hicon__label { margin: 3px 0 0 !important; padding: 0 !important; position: static !important; line-height: 1.1 !important; }
+        .header__icons .cc-hicon #cart-icon-bubble { display: contents; }
+        @media (max-width: 767px) {
+          .header__icons .cc-hicon { height: 54px !important; padding: 4px !important; margin: 0 !important; }
+          .header__icons .cc-hicon > :first-child { flex-basis: 26px; height: 26px !important; min-height: 26px; }
+          .header__icons .cc-hicon svg { width: 26px !important; height: 26px !important; }
+        }
       {%- endstyle -%}
 
       {%- if shop.customer_accounts_enabled -%}
-        <div class="cc-hicon cc-hicon--account">
-          {%- if section.settings.enable_customer_account_component -%}
-            {%- comment -%}
-              Account popup menu: none when logged out; trade buyers get the trade menu (Company Management),
-              retail customers the retail menu. Both menus end with a "Log out" link (/account/logout).
-            {%- endcomment -%}
-            {%- liquid
-              assign account_menu = blank
-              if customer
-                if customer.b2b?
-                  assign account_menu = section.settings.customer_account_menu_trade | default: section.settings.customer_account_menu
-                else
-                  assign account_menu = section.settings.customer_account_menu_retail | default: section.settings.customer_account_menu
-                endif
-              endif
-            -%}
+        {%- if customer and section.settings.enable_customer_account_component -%}
+          {%- liquid
+            if customer.b2b?
+              assign account_menu = section.settings.customer_account_menu_trade | default: section.settings.customer_account_menu
+            else
+              assign account_menu = section.settings.customer_account_menu_retail | default: section.settings.customer_account_menu
+            endif
+          -%}
+          <div class="cc-hicon cc-hicon--account">
             <shopify-account{% if account_menu != blank %} menu="{{ account_menu }}"{% endif %}>
-              {%- if customer -%}
-                <div class="account-button__fallback"></div>
-              {%- else -%}
-                <div slot="signed-out-avatar">
-                  <span class="header__icon">
-                    {% render 'icon-customer' %}
-                    <span class="visually-hidden">{{ 'sections.header.account' | t }}</span>
-                  </span>
-                </div>
-              {%- endif -%}
+              <div class="account-button__fallback"></div>
             </shopify-account>
-          {%- else -%}
-            <a class="header__icon" href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}">
-              {% render 'icon-customer' %}
-            </a>
-          {%- endif -%}
-          <a class="cc-hicon__label" href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}">
-            {%- if customer -%}Account{%- else -%}Sign in{%- endif -%}
+            <a class="cc-hicon__label" href="{{ routes.account_url }}">Account</a>
+          </div>
+        {%- else -%}
+          <a class="cc-hicon" href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}">
+            {% render 'icon-customer' %}
+            <span class="cc-hicon__label">{% if customer %}Account{% else %}Sign in{% endif %}</span>
           </a>
-        </div>
+        {%- endif -%}
       {%- endif -%}
 
       {%- liquid
