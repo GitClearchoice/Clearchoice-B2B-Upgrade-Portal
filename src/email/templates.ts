@@ -395,6 +395,8 @@ export interface TradeApplicationDetails {
   address: string;
   sites: string;
   monthlySpend: string;
+  creditLimit: number;
+  references: { company: string; contact: string; phone: string; email: string }[];
   message: string;
   customerName: string;
   customerEmail: string;
@@ -413,9 +415,14 @@ export function tradeApplicationEmail(a: TradeApplicationDetails): Email {
     ["Business address", a.address],
     ["Delivery sites", a.sites],
     ["Estimated monthly spend", a.monthlySpend],
+    ["Credit limit requested", money(a.creditLimit).replace(/\.00$/, "")],
     ["Online account", a.customerName !== a.contactName ? a.customerName : null],
   ];
   const table = `<table style="font-size:14px;margin:8px 0">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#777;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:3px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
+  const refsHtml = `<p style="font-size:15px;font-weight:bold;margin:16px 0 4px">Trade references</p>${a.references
+    .map((r, i) => `<p style="font-size:14px;margin:6px 0">${i + 1}. <b>${esc(r.company)}</b><br>${esc(r.contact)} · ${esc(r.phone)} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a></p>`)
+    .join("")}`;
+  const refsText = `Trade references:\n${a.references.map((r, i) => `  ${i + 1}. ${r.company}: ${r.contact}, ${r.phone}, ${r.email}`).join("\n")}`;
   const note = a.message ? `<blockquote style="margin:0 0 12px;padding:10px 14px;border-left:4px solid ${BRAND};background:#fafafa;white-space:pre-wrap">${esc(a.message)}</blockquote>` : "";
   const button = a.customerAdminUrl
     ? `<p style="margin:20px 0"><a href="${esc(a.customerAdminUrl)}" style="display:inline-block;padding:10px 22px;background:${BRAND};color:#fff;text-decoration:none;font-weight:bold;border-radius:999px">Open the customer in Shopify</a></p>`
@@ -423,8 +430,8 @@ export function tradeApplicationEmail(a: TradeApplicationDetails): Email {
   const intro = "Applied from the Company Management page of their online account.";
   return {
     subject,
-    html: layout("Trade account application", `<p>${esc(intro)}</p>${table}${note}<p style="color:#777;font-size:13px">Reply to this email to answer the customer directly.</p>${button}`),
-    text: `${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}${a.message ? `\n\nMessage:\n${a.message}` : ""}\n\nReply to this email to answer the customer directly.${a.customerAdminUrl ? `\nCustomer: ${a.customerAdminUrl}` : ""}`,
+    html: layout("Trade account application", `<p>${esc(intro)}</p>${table}${refsHtml}${note}<p style="color:#777;font-size:13px">Reply to this email to answer the customer directly.</p>${button}`),
+    text: `${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${refsText}${a.message ? `\n\nMessage:\n${a.message}` : ""}\n\nReply to this email to answer the customer directly.${a.customerAdminUrl ? `\nCustomer: ${a.customerAdminUrl}` : ""}`,
   };
 }
 

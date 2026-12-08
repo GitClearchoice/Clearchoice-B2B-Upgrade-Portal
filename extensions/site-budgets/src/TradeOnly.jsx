@@ -11,7 +11,9 @@ const FEATURES = [
   'Trade pricing based on spend tiers',
 ];
 const SPEND = ['Under $500', '$500 – $2,000', '$2,000 – $5,000', '$5,000 – $10,000', 'Over $10,000'];
-const EMPTY = { businessName: '', abn: '', contactName: '', phone: '', address: '', sites: '', monthlySpend: '', message: '' };
+const blankRef = () => ({ company: '', contact: '', phone: '', email: '' });
+const EMPTY = { businessName: '', abn: '', contactName: '', phone: '', address: '', sites: '', monthlySpend: '', creditLimit: '', message: '', references: [blankRef(), blankRef(), blankRef()] };
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function applyApi(method, body) {
   const { token, appUrl } = await appSession();
@@ -33,6 +35,10 @@ export function TradeOnly() {
   const [msg, setMsg] = useState({ tone: '', text: '' });
   const [sent, setSent] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.currentTarget.value }));
+  const setRef = (i, k) => (e) => {
+    const v = e.currentTarget.value;
+    setForm((f) => ({ ...f, references: f.references.map((r, j) => (j === i ? { ...r, [k]: v } : r)) }));
+  };
 
   async function start() {
     setOpen(true);
@@ -48,8 +54,18 @@ export function TradeOnly() {
 
   async function send() {
     const abn = form.abn.replace(/\D/g, '');
-    const missing = !form.businessName.trim() ? 'your business name' : abn.length !== 11 ? 'your 11-digit ABN'
+    let missing = !form.businessName.trim() ? 'your business name' : abn.length !== 11 ? 'your 11-digit ABN'
       : !form.contactName.trim() ? 'a contact name' : !form.phone.trim() ? 'a phone number' : !form.address.trim() ? 'your business address' : '';
+    const credit = Number(String(form.creditLimit).replace(/[$,\s]/g, ''));
+    if (!missing && !(credit > 0)) missing = 'the credit limit you\'d like';
+    form.references.forEach((r, i) => {
+      if (missing) return;
+      const n = ` for trade reference ${i + 1}`;
+      if (!r.company.trim()) missing = `the company name${n}`;
+      else if (!r.contact.trim()) missing = `the contact name${n}`;
+      else if (!r.phone.trim()) missing = `a phone number${n}`;
+      else if (!EMAIL.test(r.email.trim())) missing = `a valid email${n}`;
+    });
     if (missing) { setMsg({ tone: 'critical', text: `Please enter ${missing}.` }); return; }
     setBusy(true);
     try {
@@ -89,11 +105,25 @@ export function TradeOnly() {
               <s-text-field label="Contact name" required value={form.contactName} onInput={set('contactName')} />
               <s-text-field label="Phone" required value={form.phone} onInput={set('phone')} />
               <s-text-field label="Business address" required value={form.address} onInput={set('address')} />
+              <s-number-field label="Credit limit requested ($)" required min={1} step={1} value={form.creditLimit} onInput={set('creditLimit')} />
               <s-text-field label="Number of delivery sites (optional)" value={form.sites} onInput={set('sites')} />
               <s-select label="Estimated monthly spend (optional)" value={form.monthlySpend} onChange={set('monthlySpend')}>
                 <s-option value="">Choose…</s-option>
                 {SPEND.map((s) => <s-option key={s} value={s}>{s}</s-option>)}
               </s-select>
+              <s-text type="strong">Trade references</s-text>
+              <s-text color="subdued">Three businesses you have a credit account with.</s-text>
+              {form.references.map((r, i) => (
+                <s-box key={i} padding="base" border="base" borderRadius="base">
+                  <s-stack direction="block" gap="small-200">
+                    <s-text type="strong">Reference {i + 1}</s-text>
+                    <s-text-field label="Company name" required value={r.company} onInput={setRef(i, 'company')} />
+                    <s-text-field label="Contact name" required value={r.contact} onInput={setRef(i, 'contact')} />
+                    <s-text-field label="Phone number" required value={r.phone} onInput={setRef(i, 'phone')} />
+                    <s-text-field label="Email" required value={r.email} onInput={setRef(i, 'email')} />
+                  </s-stack>
+                </s-box>
+              ))}
               <s-text-area label="Anything else we should know? (optional)" rows={4} maxLength={4000} value={form.message} onInput={set('message')} />
               <s-stack direction="inline" gap="base">
                 <s-button variant="primary" loading={busy} onClick={send}>Send application</s-button>
