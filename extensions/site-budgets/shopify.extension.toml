@@ -14,6 +14,12 @@ type = "ui_extension"
   module = "./src/SiteBudgets.jsx"
   target = "customer-account.page.render"
 
+  # Orders page (shows nothing): head-office admins go on to Company Management after logging in.
+  # Add it once: Settings → Checkout → Customize → Customer accounts → Orders page → Add app block.
+  [[extensions.targeting]]
+  module = "./src/GoToDashboard.jsx"
+  target = "customer-account.order-index.block.render"
+
   [extensions.capabilities]
   # Calls the app's own backend: the dev or live Render service, chosen in src/appUrl.js.
   network_access = true
