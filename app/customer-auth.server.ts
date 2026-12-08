@@ -14,6 +14,8 @@ export interface CustomerContext {
   isAdmin: boolean;
   /** The sites this head-office admin looks after; null = every site (or not an admin). */
   adminSites: string[] | null;
+  /** A company contact who can't use the portal yet (no open sites linked to Unleashed): why, for the customer. */
+  problem: string | null;
 }
 
 export async function customerContext(request: Request): Promise<CustomerContext> {
@@ -35,10 +37,14 @@ export async function customerContext(request: Request): Promise<CustomerContext
     }
   }
   let buyer: BuyerContext | null = null;
+  let problem: string | null = null;
   try {
     buyer = buyerContext(data);
   } catch (e) {
     if (!(e instanceof BuyerError)) throw e;
+    const company = data.customer?.companyContactProfiles[0]?.company.name;
+    problem = `Your login is linked to ${company ?? "a trade account"}, but no delivery sites are set up for you yet.`;
+    console.warn(`[customer] ${id}: ${e.message}`);
   }
   let isAdmin = false;
   let adminSites: string[] | null = null;
@@ -47,7 +53,7 @@ export async function customerContext(request: Request): Promise<CustomerContext
     isAdmin = !!scope;
     adminSites = scope?.sites ?? null;
   }
-  return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin, adminSites };
+  return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin, adminSites, problem };
 }
 
 export function json(body: unknown, status = 200) {

@@ -14,7 +14,7 @@ export const action = ({ request }: ActionFunctionArgs) => handleCustomer(reques
 
 async function budgetsLoader(request: Request) {
   const c = await customerContext(request);
-  if (!c.buyer) return c.cors(json({ trade: false }));
+  if (!c.buyer) return c.cors(json({ trade: false, problem: c.problem }));
   if (!c.isAdmin) return c.cors(json({ trade: true, isAdmin: false, company: c.buyer.companyName }));
   const url = new URL(request.url);
   const view = await budgetsView(c.shop, c.shopify, c.buyer.companyId, {

@@ -9,7 +9,7 @@ import { addPerson, removePerson, teamView, updatePerson, type TeamRole } from "
 export const loader = ({ request }: LoaderFunctionArgs) =>
   handleCustomer(request, "team", async () => {
     const c = await customerContext(request);
-    if (!c.buyer) return c.cors(json({ trade: false }));
+    if (!c.buyer) return c.cors(json({ trade: false, problem: c.problem }));
     if (!c.isAdmin) return c.cors(json({ trade: true, isAdmin: false, company: c.buyer.companyName }));
     const view = await teamView(c.shop, c.shopify, c.buyer.companyId, c.buyer.email, c.adminSites);
     return c.cors(json({ trade: true, isAdmin: true, company: c.buyer.companyName, ...view }));

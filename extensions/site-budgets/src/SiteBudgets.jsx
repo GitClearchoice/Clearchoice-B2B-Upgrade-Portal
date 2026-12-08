@@ -142,7 +142,7 @@ function SiteBudgets({ tabs }) {
     );
   }
   if (!data.trade) {
-    return <s-page heading="Company Management"><TradeOnly /></s-page>;
+    return <s-page heading="Company Management"><TradeOnly problem={data.problem} /></s-page>;
   }
   // Other buyers (site managers): their sites' orders and shopping lists (budgets and managers are for the admin).
   if (!data.isAdmin) return <BuyerHome />;

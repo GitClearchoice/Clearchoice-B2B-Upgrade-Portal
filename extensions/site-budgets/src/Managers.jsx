@@ -38,7 +38,7 @@ export function SiteManagers({ tabs }) {
       </s-page>
     );
   }
-  if (!data.trade) return <s-page heading="Company Management"><TradeOnly /></s-page>;
+  if (!data.trade) return <s-page heading="Company Management"><TradeOnly problem={data.problem} /></s-page>;
   if (!data.isAdmin) {
     return (
       <s-page heading="Company Management" subheading={data.company}>

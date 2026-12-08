@@ -36,7 +36,7 @@ async function applyApi(method, body) {
   return data;
 }
 
-export function TradeOnly() {
+export function TradeOnly({ problem } = {}) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [email, setEmail] = useState('');
@@ -109,6 +109,18 @@ export function TradeOnly() {
     }
   }
 
+  if (problem) {
+    // A trade contact whose sites aren't ready (closed, or not linked to Unleashed): not the apply form.
+    return (
+      <s-section>
+        <s-stack direction="block" gap="base">
+          <s-heading>Your trade account isn't ready yet</s-heading>
+          <s-text>{problem}</s-text>
+          <s-text>Please contact us on (02) 9557 0111 and we'll sort it out.</s-text>
+        </s-stack>
+      </s-section>
+    );
+  }
   return (
     <s-section>
       <s-stack direction="block" gap="base">

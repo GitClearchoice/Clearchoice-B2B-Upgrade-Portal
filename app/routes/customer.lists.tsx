@@ -25,7 +25,7 @@ const scopeOf = (c: CustomerContext, sites: { id: string }[]): ListScope => ({ s
 
 async function listsLoader(request: Request) {
   const c = await customerContext(request);
-  if (!c.buyer) return c.cors(json({ trade: false }));
+  if (!c.buyer) return c.cors(json({ trade: false, problem: c.problem }));
   const url = new URL(request.url);
   const search = url.searchParams.get("search");
   if (search != null) return c.cors(json({ products: await searchProducts(c.shopify, search.slice(0, 100)) }));

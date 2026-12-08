@@ -17,7 +17,7 @@ const PAGE = 25;
 export const loader = ({ request }: LoaderFunctionArgs) =>
   handleCustomer(request, "orders", async () => {
     const c = await customerContext(request);
-    if (!c.buyer) return c.cors(json({ trade: false }));
+    if (!c.buyer) return c.cors(json({ trade: false, problem: c.problem }));
     const b = c.buyer;
     const sites = c.isAdmin
       ? (await openSites(c.shop, c.shopify, b.companyId, c.adminSites)).map((s) => ({ id: s.locationId, name: s.name }))

@@ -56,7 +56,7 @@ export function MyOrders({ tabs, heading = 'My orders' }) {
     return (
       <s-page heading="Company Management">
         {tabs}
-        {error ? <s-banner tone="critical">{error}</s-banner> : data ? <TradeOnly /> : <s-text color="subdued">Loading…</s-text>}
+        {error ? <s-banner tone="critical">{error}</s-banner> : data ? <TradeOnly problem={data.problem} /> : <s-text color="subdued">Loading…</s-text>}
       </s-page>
     );
   }
