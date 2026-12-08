@@ -1113,10 +1113,18 @@
     // picker are used and the separate block steps aside. Themes show/hide the cart without reloading.
     var listsBlocks = document.querySelectorAll("[data-cc-lists-block]");
     if (listsBlocks.length) {
+      // Also only one Shopping lists block at a time: a theme's cart page can have one in the cart and one in
+      // an Apps section (for the empty cart). The first one the theme shows wins.
       var syncBlocks = function () {
         var order = document.querySelector("[data-cc-trade-order]");
         var orderShowing = !!(order && order.getClientRects().length);
-        listsBlocks.forEach(function (b) { b.hidden = orderShowing; });
+        listsBlocks.forEach(function (b) { b.hidden = false; });
+        var shown = false;
+        listsBlocks.forEach(function (b) {
+          var visible = !!b.getClientRects().length;
+          b.hidden = orderShowing || (visible && shown);
+          if (visible && !orderShowing) shown = true;
+        });
       };
       syncBlocks();
       document.addEventListener("cc:cart-changed", function () { setTimeout(syncBlocks, 300); });

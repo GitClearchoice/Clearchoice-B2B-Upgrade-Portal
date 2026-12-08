@@ -31,11 +31,12 @@
   {{ 'trade-portal.css' | asset_url | stylesheet_tag }}
 {%- elsif customer and block.settings.show_retail -%}
   {%- comment -%} Retail customer: their own private lists (no delivery sites). {%- endcomment -%}
-  <div class="cc-lists-block">
+  <div class="cc-lists-block" data-cc-lists-block>
     <div
       class="cc-lists"
       id="cc-lists"
       data-cc-lists
+      data-cc-lists-standalone
       data-proxy="/apps/b2b"
       data-location=""
       data-start-open="{{ block.settings.start_open }}"
