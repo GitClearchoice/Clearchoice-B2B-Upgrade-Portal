@@ -83,7 +83,13 @@ export async function lookupDocket(raw: unknown): Promise<Docket> {
   let inv: UInvoice | undefined;
   let invoiceNumber: string | null = null;
   let so: string | null = null;
-  for (const t of tries) {
+  // Typed "SO-2400" exactly: that retail sales order first. Otherwise invoice SI-00002400 (a different, older
+  // order with the same digits) would win. Short retail numbers are far below the padded trade ones.
+  if (d.typed === "order" && d.short) {
+    src = await findSalesOrder(client, d.short.orderNumber);
+    if (src) so = d.short.orderNumber;
+  }
+  for (const t of src ? [] : tries) {
     inv = (await findInvoice(t.invoiceNumber, {})) ?? (await findInvoice(t.invoiceNumber, { invoiceStatus: "Parked" }));
     if (inv) {
       src = inv;
