@@ -395,6 +395,7 @@ export interface TradeApplicationDetails {
   address: string;
   sites: string;
   monthlySpend: string;
+  statementEmail: string;
   creditLimit: number;
   references: { company: string; contact: string; phone: string; email: string }[];
   message: string;
@@ -412,6 +413,7 @@ export function tradeApplicationEmail(a: TradeApplicationDetails): Email {
     ["Contact", a.contactName],
     ["Phone", a.phone],
     ["Email", a.customerEmail],
+    ["Statement / invoice email", a.statementEmail],
     ["Business address", a.address],
     ["Delivery sites", a.sites],
     ["Estimated monthly spend", a.monthlySpend],
@@ -430,8 +432,8 @@ export function tradeApplicationEmail(a: TradeApplicationDetails): Email {
   const intro = "Applied from the Company Management page of their online account.";
   return {
     subject,
-    html: layout("Trade account application", `<p>${esc(intro)}</p>${table}${refsHtml}${note}<p style="color:#777;font-size:13px">Reply to this email to answer the customer directly.</p>${button}`),
-    text: `${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${refsText}${a.message ? `\n\nMessage:\n${a.message}` : ""}\n\nReply to this email to answer the customer directly.${a.customerAdminUrl ? `\nCustomer: ${a.customerAdminUrl}` : ""}`,
+    html: layout("Trade account application", `<p>${esc(intro)}</p>${table}${refsHtml}${note}<p style="font-size:14px">Driver licence: attached.</p><p style="color:#777;font-size:13px">Reply to this email to answer the customer directly.</p>${button}`),
+    text: `${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${refsText}\n\nDriver licence: attached.${a.message ? `\n\nMessage:\n${a.message}` : ""}\n\nReply to this email to answer the customer directly.${a.customerAdminUrl ? `\nCustomer: ${a.customerAdminUrl}` : ""}`,
   };
 }
 

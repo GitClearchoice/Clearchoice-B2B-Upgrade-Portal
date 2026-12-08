@@ -2,11 +2,12 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { authenticate, unauthenticated } from "../shopify.server";
 import { handleCustomer, json } from "../customer-auth.server";
 import { graphqlFor, emailer } from "../orders.server";
-import { TradeApplicationError, applicationLimitHit, cleanTradeApplication } from "../../src/b2b/tradeApplication.ts";
+import { TradeApplicationError, applicationLimitHit, cleanLicence, cleanTradeApplication } from "../../src/b2b/tradeApplication.ts";
 import { tradeApplicationEmail, tradeApplicationReceivedEmail } from "../../src/email/templates.ts";
 
 // POST from the Company Management page's "Apply here" form (customers who aren't on a trade account).
 // GET returns the logged-in customer's name and email to fill the form in.
+// The driver licence photo is attached to the staff email only; it isn't saved anywhere by the app.
 // Emailed to TRADE_APPLICATION_EMAIL if set, else STAFF_EMAIL (Reply-To the customer); the customer gets a receipt.
 
 const CUSTOMER_QUERY = `#graphql
@@ -59,9 +60,10 @@ export const action = ({ request }: ActionFunctionArgs) =>
     if (!customer || !email) return cors(json({ error: "Please log in with an email address to apply, or call us on (02) 9557 0111." }, 403));
     let body: unknown;
     try { body = await request.json(); } catch { return cors(json({ error: "Bad request" }, 400)); }
-    let a;
+    let a, licence;
     try {
       a = cleanTradeApplication(body);
+      licence = cleanLicence((body as { licence?: unknown } | null)?.licence);
     } catch (e) {
       if (e instanceof TradeApplicationError) return cors(json({ error: e.message }, 400));
       throw e;
@@ -85,7 +87,7 @@ export const action = ({ request }: ActionFunctionArgs) =>
       customerAdminUrl: `https://admin.shopify.com/store/${shop.replace(/\.myshopify\.com$/, "")}/customers/${numericId}`,
     });
     try {
-      await emailer().send({ to, subject: e.subject, html: e.html, text: e.text, tag: "trade-application", replyTo: email });
+      await emailer().send({ to, subject: e.subject, html: e.html, text: e.text, tag: "trade-application", replyTo: email, attachments: [licence] });
     } catch (err) {
       console.error(`[trade-apply] staff email: ${(err as Error).message}`);
       return cors(json({ error: "Sorry, your application couldn't be sent. Please try again, or call us on (02) 9557 0111." }, 502));

@@ -12,8 +12,17 @@ const FEATURES = [
 ];
 const SPEND = ['Under $500', '$500 – $2,000', '$2,000 – $5,000', '$5,000 – $10,000', 'Over $10,000'];
 const blankRef = () => ({ company: '', contact: '', phone: '', email: '' });
-const EMPTY = { businessName: '', abn: '', contactName: '', phone: '', address: '', sites: '', monthlySpend: '', creditLimit: '', message: '', references: [blankRef(), blankRef(), blankRef()] };
+const EMPTY = { businessName: '', abn: '', contactName: '', phone: '', statementEmail: '', address: '', sites: '', monthlySpend: '', creditLimit: '', message: '', references: [blankRef(), blankRef(), blankRef()] };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const LICENCE_MAX = 7 * 1024 * 1024;
+
+async function toBase64(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
 
 async function applyApi(method, body) {
   const { token, appUrl } = await appSession();
@@ -34,6 +43,23 @@ export function TradeOnly() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ tone: '', text: '' });
   const [sent, setSent] = useState(false);
+  const [licence, setLicence] = useState(null); // { name, data }
+  const [reading, setReading] = useState(false);
+
+  async function onLicence(event) {
+    const file = event.currentTarget.files && event.currentTarget.files[0];
+    if (!file) return;
+    if (file.size > LICENCE_MAX) { setMsg({ tone: 'critical', text: 'That photo is too big. Please use a photo under 7MB.' }); return; }
+    setReading(true);
+    try {
+      setLicence({ name: file.name || 'licence', data: await toBase64(file) });
+      setMsg({ tone: '', text: '' });
+    } catch {
+      setMsg({ tone: 'critical', text: 'That file couldn\'t be read. Please try another photo.' });
+    } finally {
+      setReading(false);
+    }
+  }
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.currentTarget.value }));
   const setRef = (i, k) => (e) => {
     const v = e.currentTarget.value;
@@ -46,7 +72,7 @@ export function TradeOnly() {
     try {
       const me = await applyApi('GET');
       setEmail(me.email || '');
-      setForm((f) => ({ ...f, contactName: f.contactName || me.name || '', phone: f.phone || me.phone || '' }));
+      setForm((f) => ({ ...f, contactName: f.contactName || me.name || '', phone: f.phone || me.phone || '', statementEmail: f.statementEmail || me.email || '' }));
     } catch {
       // Filling in is a convenience only.
     }
@@ -55,7 +81,7 @@ export function TradeOnly() {
   async function send() {
     const abn = form.abn.replace(/\D/g, '');
     let missing = !form.businessName.trim() ? 'your business name' : abn.length !== 11 ? 'your 11-digit ABN'
-      : !form.contactName.trim() ? 'a contact name' : !form.phone.trim() ? 'a phone number' : !form.address.trim() ? 'your business address' : '';
+      : !form.contactName.trim() ? 'a contact name' : !form.phone.trim() ? 'a phone number' : !EMAIL.test(form.statementEmail.trim()) ? 'a valid statement / invoice email address' : !form.address.trim() ? 'your business address' : '';
     const credit = Number(String(form.creditLimit).replace(/[$,\s]/g, ''));
     if (!missing && !(credit > 0)) missing = 'the credit limit you\'d like';
     form.references.forEach((r, i) => {
@@ -66,14 +92,16 @@ export function TradeOnly() {
       else if (!r.phone.trim()) missing = `a phone number${n}`;
       else if (!EMAIL.test(r.email.trim())) missing = `a valid email${n}`;
     });
+    if (!missing && !licence) missing = 'a photo of your Australian driver licence (upload it below the references)';
     if (missing) { setMsg({ tone: 'critical', text: `Please enter ${missing}.` }); return; }
     setBusy(true);
     try {
-      const data = await applyApi('POST', form);
+      const data = await applyApi('POST', { ...form, licence: { data: licence.data } });
       setMsg({ tone: 'success', text: data.message });
       setSent(true);
       setOpen(false);
       setForm(EMPTY);
+      setLicence(null);
     } catch (e) {
       setMsg({ tone: 'critical', text: e.message });
     } finally {
@@ -104,6 +132,7 @@ export function TradeOnly() {
               <s-text-field label="ABN" required value={form.abn} onInput={set('abn')} />
               <s-text-field label="Contact name" required value={form.contactName} onInput={set('contactName')} />
               <s-text-field label="Phone" required value={form.phone} onInput={set('phone')} />
+              <s-email-field label="Statement / invoice email address" required value={form.statementEmail} onInput={set('statementEmail')} />
               <s-text-field label="Business address" required value={form.address} onInput={set('address')} />
               <s-number-field label="Credit limit requested ($)" required min={1} step={1} value={form.creditLimit} onInput={set('creditLimit')} />
               <s-text-field label="Number of delivery sites (optional)" value={form.sites} onInput={set('sites')} />
@@ -124,6 +153,16 @@ export function TradeOnly() {
                   </s-stack>
                 </s-box>
               ))}
+              <s-text type="strong">Driver licence</s-text>
+              <s-text color="subdued">A clear photo of the front of your Australian driver licence (JPEG, PNG, HEIC or PDF, under 7MB). It's sent only to our accounts team with your application.</s-text>
+              <s-drop-zone label="Driver licence photo" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf" disabled={busy || reading} onChange={onLicence} />
+              {reading && <s-text color="subdued">Reading photo…</s-text>}
+              {licence && !reading && (
+                <s-stack direction="inline" gap="base">
+                  <s-text>✓ {licence.name}</s-text>
+                  <s-link onClick={() => setLicence(null)}>Remove</s-link>
+                </s-stack>
+              )}
               <s-text-area label="Anything else we should know? (optional)" rows={4} maxLength={4000} value={form.message} onInput={set('message')} />
               <s-stack direction="inline" gap="base">
                 <s-button variant="primary" loading={busy} onClick={send}>Send application</s-button>
