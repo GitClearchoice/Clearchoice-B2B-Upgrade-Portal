@@ -1,0 +1,19 @@
+# Customer account extension (shows nothing): a block on the Orders page that sends head-office admins
+# on to Company Management (the site-budgets full page) after they log in, at most once every 4 hours.
+# Place it once: Settings → Checkout → Customize → Customer accounts → Orders → add the app block.
+# Backend: /customer/me on the app. (A full-page target can't share an extension with other targets.)
+api_version = "2026-01"
+uid = "9e02175d-51d4-42b5-9ef2-54f9059c0fc5"
+
+[[extensions]]
+name = "Company Management redirect"
+handle = "go-to-dashboard"
+type = "ui_extension"
+
+  [[extensions.targeting]]
+  module = "./src/GoToDashboard.jsx"
+  target = "customer-account.order-index.block.render"
+
+  [extensions.capabilities]
+  # Calls the app's own backend: the dev or live Render service, chosen in src/appUrl.js.
+  network_access = true

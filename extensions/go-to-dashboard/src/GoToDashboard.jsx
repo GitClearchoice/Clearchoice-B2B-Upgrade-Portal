@@ -17,9 +17,9 @@ export default async () => {
     const me = await res.json();
     if (!me.trade || !me.isAdmin) return;
     await shopify.storage.write(KEY, Date.now());
-    // "extension:/" = this extension's full page, Company Management.
+    // The site-budgets extension's full page = Company Management.
     const nav = typeof navigation !== 'undefined' ? navigation : shopify.navigation;
-    nav.navigate('extension:/', { history: 'replace' });
+    nav.navigate('extension:site-budgets/', { history: 'replace' });
   } catch (e) {
     // Never get in the way of the Orders page.
   }
