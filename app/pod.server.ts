@@ -68,20 +68,32 @@ export async function lookupDocket(raw: unknown): Promise<Docket> {
   const client = unleashed();
   // The invoice first (completed, or parked: Unleashed may list only completed ones unless asked), so the
   // POD carries the invoice number; if there's no invoice yet, the sales order with the same digits.
-  const findInvoice = async (extra: Record<string, string>) =>
-    ((await client.get<{ Items?: UInvoice[] }>("/Invoices/1", { invoiceNumber: d.invoiceNumber, ...extra })).Items ?? [])
-      .find((i) => (i.InvoiceNumber ?? "").toUpperCase() === d.invoiceNumber);
-  const inv = (await findInvoice({})) ?? (await findInvoice({ invoiceStatus: "Parked" }));
-  let src: UInvoice | USo | undefined = inv;
+  const findInvoice = async (number: string, extra: Record<string, string>) =>
+    ((await client.get<{ Items?: UInvoice[] }>("/Invoices/1", { invoiceNumber: number, ...extra })).Items ?? [])
+      .find((i) => (i.InvoiceNumber ?? "").toUpperCase() === number);
+  // Padded numbers first (made in Unleashed), then the short ones (retail orders from Shopify, e.g. SO-2407).
+  const tries = [{ invoiceNumber: d.invoiceNumber, orderNumber: d.orderNumber }, ...(d.short ? [d.short] : [])];
+  let src: UInvoice | USo | undefined;
+  let inv: UInvoice | undefined;
   let invoiceNumber: string | null = null;
   let so: string | null = null;
-  if (inv) {
-    invoiceNumber = d.invoiceNumber;
-    so = inv.OrderNumber ?? inv.SalesOrderNumber ?? d.orderNumber;
-  } else {
-    src = await findSalesOrder(client, d.orderNumber);
-    if (!src) throw new PodError(`No invoice ${d.invoiceNumber} or sales order ${d.orderNumber} was found in Unleashed. Check the number on the docket.`);
-    so = d.orderNumber;
+  for (const t of tries) {
+    inv = (await findInvoice(t.invoiceNumber, {})) ?? (await findInvoice(t.invoiceNumber, { invoiceStatus: "Parked" }));
+    if (inv) {
+      src = inv;
+      invoiceNumber = t.invoiceNumber;
+      so = inv.OrderNumber ?? inv.SalesOrderNumber ?? t.orderNumber;
+      break;
+    }
+    src = await findSalesOrder(client, t.orderNumber);
+    if (src) {
+      so = t.orderNumber;
+      break;
+    }
+  }
+  if (!src) {
+    const typed = d.short ? ` (also tried ${d.short.orderNumber})` : "";
+    throw new PodError(`No invoice ${d.invoiceNumber} or sales order ${d.orderNumber}${typed} was found in Unleashed. Check the number on the docket.`);
   }
   if (!src) throw new PodError("Not found");
   const order = so ? await prisma.tradeOrder.findFirst({ where: { unleashedOrderNumber: so }, orderBy: { createdAt: "desc" } }) : null;

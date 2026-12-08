@@ -11,14 +11,26 @@ export class PodError extends Error {}
  * The number the driver typed from the docket: "12345", "si-12345", "SI-00012345" or "SO-12345".
  * At Clearchoice an order's invoice and sales order share the digits (SI-00012345 = SO-00012345), so
  * both numbers are worked out; the lookup tries the invoice first, then the sales order.
- * Unleashed pads them to 8 digits.
+ * Unleashed pads them to 8 digits. Retail orders that came from Shopify through the Unleashed integration can
+ * keep a short number ("SO-2407"), so `short` gives the unpadded numbers to try as well (null if typed with 8+).
  */
-export function parseDocketNumber(raw: unknown): { invoiceNumber: string; orderNumber: string; typed: "invoice" | "order" | null } {
+export function parseDocketNumber(raw: unknown): {
+  invoiceNumber: string;
+  orderNumber: string;
+  typed: "invoice" | "order" | null;
+  short: { invoiceNumber: string; orderNumber: string } | null;
+} {
   const s = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
   const m = /^(?:(SI|SO)-?)?(\d{1,10})$/.exec(s);
   if (!m) throw new PodError("Enter the invoice or sales order number from the docket, e.g. 12345");
   const digits = m[2]!.padStart(8, "0");
-  return { invoiceNumber: `SI-${digits}`, orderNumber: `SO-${digits}`, typed: m[1] === "SO" ? "order" : m[1] === "SI" ? "invoice" : null };
+  const bare = m[2]!.replace(/^0+(?=\d)/, "");
+  return {
+    invoiceNumber: `SI-${digits}`,
+    orderNumber: `SO-${digits}`,
+    typed: m[1] === "SO" ? "order" : m[1] === "SI" ? "invoice" : null,
+    short: bare.length < 8 ? { invoiceNumber: `SI-${bare}`, orderNumber: `SO-${bare}` } : null,
+  };
 }
 
 /** What kind of image the bytes are (by their first bytes, not the file name). */
