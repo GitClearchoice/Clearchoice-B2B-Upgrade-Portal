@@ -155,3 +155,7 @@ a.cc-site-picker__item:hover, a.cc-site-picker__item:focus { background: rgba(0,
 .cc-lists-block__site .cc-site-picker, .cc-lists-block__site .cc-trade-order__site { max-width: none; margin: 0 0 1rem; }
 .cc-site-picker__current strong { min-width: 0; overflow-wrap: anywhere; }
 .cc-site-picker__change { flex-shrink: 0; }
+/* Retail "Add to shopping list" (product page) */
+.cc-list-button { margin: .75rem 0; }
+.cc-list-button__btn { width: 100%; max-width: 28rem; }
+.cc-list-button__hint { margin: .35rem 0 0; font-size: .85em; opacity: .75; }

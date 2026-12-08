@@ -1,5 +1,7 @@
 {%- comment -%}
-  Shopping lists for the buyer's current delivery site, as a block of its own. Themes often hide the
+  Shopping lists on the cart page. Trade buyers: the lists of their current delivery site. Retail customers:
+  their own private lists (setting "Show to retail customers").
+  For trade, a block of its own. Themes often hide the
   cart's own sections (and the Trade order block in them) when the cart is empty; put this block in an
   Apps section on the cart page so buyers can still fill an empty cart from a list. When the Trade order block is
   showing, this block steps aside and the Trade order block's own panel (above the quote buttons) is used.
@@ -27,6 +29,22 @@
   </div>
   <script src="{{ 'trade-portal.js' | asset_url }}" defer></script>
   {{ 'trade-portal.css' | asset_url | stylesheet_tag }}
+{%- elsif customer and block.settings.show_retail -%}
+  {%- comment -%} Retail customer: their own private lists (no delivery sites). {%- endcomment -%}
+  <div class="cc-lists-block">
+    <div
+      class="cc-lists"
+      id="cc-lists"
+      data-cc-lists
+      data-proxy="/apps/b2b"
+      data-location=""
+      data-start-open="{{ block.settings.start_open }}"
+      hidden
+      {{ block.shopify_attributes }}
+    ></div>
+  </div>
+  <script src="{{ 'trade-portal.js' | asset_url }}" defer></script>
+  {{ 'trade-portal.css' | asset_url | stylesheet_tag }}
 {%- endif -%}
 
 {% schema %}
@@ -35,7 +53,8 @@
   "target": "section",
   "settings": [
     { "type": "checkbox", "id": "show_site_picker", "label": "Show the delivery site picker when the cart is empty", "default": true },
-    { "type": "checkbox", "id": "start_open", "label": "Show the lists open when the cart is empty", "default": true }
+    { "type": "checkbox", "id": "start_open", "label": "Show the lists open when the cart is empty", "default": true },
+    { "type": "checkbox", "id": "show_retail", "label": "Show to retail customers (their own private lists)", "default": true }
   ]
 }
 {% endschema %}

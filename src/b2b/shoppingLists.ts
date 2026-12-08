@@ -65,3 +65,14 @@ export function mergeItems(current: ListItemInput[], add: ListItemInput[], mode:
   if (out.length > MAX_ITEMS_PER_LIST) throw new ListError(`A list can hold at most ${MAX_ITEMS_PER_LIST} products`);
   return out;
 }
+
+/**
+ * Retail (non-trade) customers' own lists: stored in the same tables as trade lists, with the customer as
+ * both "company" and "site", so they can never mix with a trade company's site-shared lists.
+ */
+export function retailListOwner(customerId: string): string {
+  const n = /(\d+)$/.exec(String(customerId))?.[1];
+  if (!n) throw new ListError("Please log in");
+  return `retail:${n}`;
+}
+export const isRetailListOwner = (id: string) => id.startsWith("retail:");

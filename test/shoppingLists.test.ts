@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ListError, MAX_ITEMS_PER_LIST, cleanItems, cleanListName, mergeItems, sameListName, variantNumber } from "../src/b2b/shoppingLists.ts";
+import { ListError, MAX_ITEMS_PER_LIST, cleanItems, cleanListName, isRetailListOwner, mergeItems, retailListOwner, sameListName, variantNumber } from "../src/b2b/shoppingLists.ts";
 
 test("list names are trimmed, limited and compared ignoring case and spaces", () => {
   assert.equal(cleanListName("  Weekly   order "), "Weekly order");
@@ -33,4 +33,13 @@ test("merging adds quantities for products already on the list, keeps order", ()
   assert.equal(cur[1]!.quantity, 1, "doesn't change the input");
   const rep = mergeItems([], [{ variantId: "1", title: "A", quantity: 2 }, { variantId: "1", title: "A", quantity: 7 }], "replace");
   assert.deepEqual(rep.map((i) => [i.variantId, i.quantity]), [["1", 7]]);
+});
+
+test("retail customers' lists are owned by the customer, never a trade company or site", () => {
+  assert.equal(retailListOwner("gid://shopify/Customer/123"), "retail:123");
+  assert.equal(retailListOwner("123"), "retail:123");
+  assert.ok(isRetailListOwner("retail:123"));
+  assert.ok(!isRetailListOwner("gid://shopify/Company/5"));
+  assert.ok(!isRetailListOwner("gid://shopify/CompanyLocation/5"));
+  assert.throws(() => retailListOwner(""), ListError);
 });

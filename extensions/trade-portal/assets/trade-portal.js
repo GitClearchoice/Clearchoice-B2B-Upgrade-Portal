@@ -656,7 +656,8 @@
   }
 
   // ---------- Shopping lists ----------
-  // Lists belong to the delivery site and are shared by everyone who orders for it (app: /apps/b2b/lists).
+  // Trade: lists belong to the delivery site and are shared by everyone who orders for it (app: /apps/b2b/lists).
+  // Retail customers: their own private lists (the app answers personal: true).
   function listsApi(proxy, location) {
     function check(r) {
       return readJson(r).then(function (body) {
@@ -722,7 +723,9 @@
           }).join("") + "</select></label>"
         : "<p class='cc-list-modal__product'><strong>" + esc(opts.choices[0].title) + "</strong></p>";
       body.innerHTML =
-        "<p class='cc-list-modal__site'>Lists for <strong>" + esc(data.site.name) + "</strong>, shared with everyone who orders for this site.</p>" +
+        (data.personal
+          ? "<p class='cc-list-modal__site'>Your saved shopping lists.</p>"
+          : "<p class='cc-list-modal__site'>Lists for <strong>" + esc(data.site.name) + "</strong>, shared with everyone who orders for this site.</p>") +
         product +
         "<label class='cc-list-field cc-list-field--qty'><span>Usual quantity</span><input type='number' min='1' step='1' inputmode='numeric' value='" + (opts.quantity > 0 ? opts.quantity : 1) + "' data-qty></label>" +
         "<fieldset class='cc-list-choices'><legend>Add to</legend>" +
@@ -811,7 +814,7 @@
     try { expanded = localStorage.getItem(OPEN_KEY) === "1"; } catch (x) {}
     if (window.location.hash === "#cc-lists") expanded = true;
     var startOpen = el.dataset.startOpen === "true"; // standalone block: open when the cart is empty
-    var state = { lists: [], site: "", open: null, msg: "", tone: "", search: "", shown: LIST_PAGE };
+    var state = { lists: [], site: "", personal: false, open: null, msg: "", tone: "", search: "", shown: LIST_PAGE };
     var root = (window.Shopify && Shopify.routes && Shopify.routes.root) || "/";
 
     function say(msg, tone) { state.msg = msg; state.tone = tone || ""; }
@@ -819,6 +822,7 @@
       return api.get().then(function (d) {
         state.lists = d.lists || [];
         state.site = d.site.name;
+        state.personal = !!d.personal;
         if (state.open && !state.lists.some(function (l) { return l.id === state.open; })) state.open = null;
         render();
       }).catch(function (e) { el.hidden = false; el.innerHTML = "<p class='cc-trade-order__error'>" + esc(e.message) + "</p>"; });
@@ -842,7 +846,7 @@
           "<button type='button' class='cc-link' data-replace>Replace with this cart</button>" +
           "<button type='button' class='cc-link' data-rename>Rename</button>" +
           "<button type='button' class='cc-link cc-link--danger' data-delete>Delete list</button></div>" +
-          "<p class='cc-list__note'>Updated by " + esc(String(l.updatedBy).replace(/\s*<.*$/, "")) + ", " + new Date(l.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) + "</p>";
+          "<p class='cc-list__note'>Updated " + (state.personal ? "" : "by " + esc(String(l.updatedBy).replace(/\s*<.*$/, "")) + ", ") + new Date(l.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) + "</p>";
       }
       return h + "</div>";
     }
@@ -884,7 +888,9 @@
         (state.msg ? "<p class='cc-lists__msg" + (state.tone === "error" ? " cc-trade-order__error" : "") + "' role='status'>" + esc(state.msg) + "</p>" : "");
       if (expanded) {
         html += "<div id='cc-lists-body'>" +
-          "<p class='cc-lists__intro'>Saved for <strong>" + esc(state.site) + "</strong> and shared with everyone who orders for this site.</p>" +
+          (state.personal
+            ? "<p class='cc-lists__intro'>Your saved lists. Add a whole list to the cart in one click.</p>"
+            : "<p class='cc-lists__intro'>Saved for <strong>" + esc(state.site) + "</strong> and shared with everyone who orders for this site.</p>") +
           (n > 5 ? "<input type='search' class='cc-lists__search' placeholder='Search lists or products' aria-label='Search shopping lists' value='" + esc(state.search) + "' data-search>" : "") +
           "<div data-cc-list-items>" + listsHtml() + "</div>" +
           (cartEmpty ? "" :
@@ -968,7 +974,7 @@
         return;
       }
       if (t.hasAttribute("data-delete")) {
-        if (window.confirm("Delete the list “" + l.name + "” for everyone at " + state.site + "?")) run(t, api.post({ action: "delete", listId: l.id }));
+        if (window.confirm(state.personal ? "Delete the list “" + l.name + "”?" : "Delete the list “" + l.name + "” for everyone at " + state.site + "?")) run(t, api.post({ action: "delete", listId: l.id }));
         return;
       }
       if (t.hasAttribute("data-save-cart")) {
@@ -1009,6 +1015,39 @@
       }, function () {});
     ready.then(load).then(function () {
       if (window.location.hash === "#cc-lists" && el.scrollIntoView) el.scrollIntoView({ block: "start" });
+    });
+  }
+
+  // ---------- Retail: "Add to shopping list" on the product page ----------
+  // (Trade buyers have their own button in the Trade price block.) Logged-out visitors get a sign-in link
+  // from the block itself, so this only runs for logged-in retail customers.
+  function initListButton(el) {
+    var variants = [];
+    try { variants = JSON.parse(el.querySelector("[data-cc-variants]").textContent); } catch (e) {}
+    var btn = el.querySelector("[data-cc-list-add]");
+    if (!btn || !variants.length) return;
+    function form() { return document.querySelector('form[action*="/cart/add"]'); }
+    function variantId() {
+      var f = form();
+      var input = f && f.querySelector('[name="id"]');
+      var fromUrl = new URLSearchParams(window.location.search).get("variant");
+      return String((input && input.value) || fromUrl || el.dataset.defaultVariant);
+    }
+    function qty() {
+      var f = form();
+      var input = (f && f.querySelector('[name="quantity"]')) || document.querySelector('input[name="quantity"]');
+      var n = parseInt(input && input.value, 10);
+      return n > 0 ? n : 1;
+    }
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      openListPicker({
+        proxy: el.dataset.proxy,
+        location: "",
+        choices: variants.map(function (v) { return { variantId: String(v.id), sku: v.sku, title: variantName(el.dataset.productTitle || "", v.title) }; }),
+        selected: variantId(),
+        quantity: qty(),
+      });
     });
   }
 
@@ -1068,6 +1107,7 @@
     each("[data-cc-trade-price]", initProductPrice);
     each("[data-cc-trade-order]", initTradeOrder);
     each("[data-cc-lists]", initCartLists);
+    each("[data-cc-list-button]", initListButton);
     // The Shopping lists block (with its own "Delivering to") is for the empty cart, when the theme hides the
     // cart and the Trade order block. While the Trade order block is showing, its own lists panel and site
     // picker are used and the separate block steps aside. Themes show/hide the cart without reloading.

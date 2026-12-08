@@ -2,11 +2,13 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import { graphqlFor } from "../orders.server";
 import { ListError, listAction, listsForSite, type ListActionBody } from "../shopping-lists.server";
-import { BUYER_QUERY, BuyerError, buyerContext, type BuyerContext, type BuyerQueryData } from "../../src/b2b/buyer.ts";
+import { BUYER_QUERY, BuyerError, buyerContext, type BuyerQueryData } from "../../src/b2b/buyer.ts";
+import { retailListOwner } from "../../src/b2b/shoppingLists.ts";
 
-// Shopping lists on the storefront (product page, product cards, cart). Lists belong to the delivery site
-// and are shared by everyone who orders for it.
-// GET  https://<shop>/apps/b2b/lists?location=<site id>   → { site, lists }
+// Shopping lists on the storefront (product page, product cards, cart).
+// Trade buyers: lists belong to the delivery site and are shared by everyone who orders for it.
+// Retail customers (not a company contact): their own private lists, owned by the customer.
+// GET  https://<shop>/apps/b2b/lists?location=<site id>   → { site, lists, personal }
 // POST (JSON) { location, action: create|rename|delete|add|set, listId?, name?, items? }
 
 async function buyerFor(request: Request, location: string | null) {
@@ -16,18 +18,36 @@ async function buyerFor(request: Request, location: string | null) {
   if (!admin || !session) return { error: json({ error: "App not installed" }, 503) };
   const data = await graphqlFor(admin)<BuyerQueryData>(BUYER_QUERY, { id: `gid://shopify/Customer/${customerId}` });
   const buyer = buyerContext(data, location);
-  if (!buyer) return { error: json({ error: "Shopping lists are for trade accounts" }, 403) };
-  return { buyer, shop: session.shop };
+  const shop = session.shop;
+  if (!buyer) {
+    // Retail customer: one personal "site" (their account). A trade contact whose sites aren't ready gets
+    // a BuyerError from buyerContext above instead, never retail lists.
+    if (!data.customer) return { error: json({ error: "Please log in" }, 401) };
+    const owner = retailListOwner(data.customer.id);
+    const who = data.customer.displayName || "You";
+    return {
+      shop,
+      personal: true,
+      scope: { shop, companyId: owner, siteIds: [owner] },
+      site: { id: owner, name: "your account" },
+      by: `${who}${data.customer.email?.emailAddress ? ` <${data.customer.email.emailAddress}>` : ""}`,
+    };
+  }
+  return {
+    shop,
+    personal: false,
+    scope: { shop, companyId: buyer.companyId, siteIds: buyer.sites.map((s) => s.id) },
+    site: { id: buyer.site.id, name: buyer.site.name },
+    by: `${buyer.name}${buyer.email ? ` <${buyer.email}>` : ""}`,
+  };
 }
-
-const scopeOf = (shop: string, b: BuyerContext) => ({ shop, companyId: b.companyId, siteIds: b.sites.map((s) => s.id) });
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const r = await buyerFor(request, new URL(request.url).searchParams.get("location"));
     if ("error" in r) return r.error;
-    const lists = await listsForSite(scopeOf(r.shop, r.buyer), r.buyer.site.id);
-    return json({ site: { id: r.buyer.site.id, name: r.buyer.site.name }, lists });
+    const lists = await listsForSite(r.scope, r.site.id);
+    return json({ site: r.site, personal: r.personal, lists });
   } catch (e) {
     return failed(e);
   }
@@ -41,9 +61,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try { body = await request.json(); } catch { return json({ error: "Bad request" }, 400); }
     const r = await buyerFor(request, body.location ? String(body.location) : null);
     if ("error" in r) return r.error;
-    const by = `${r.buyer.name}${r.buyer.email ? ` <${r.buyer.email}>` : ""}`;
-    if (body.action === "create") body.siteId = r.buyer.site.id; // the storefront always works on the current site
-    return json(await listAction(scopeOf(r.shop, r.buyer), body, by));
+    if (body.action === "create") body.siteId = r.site.id; // the storefront always works on the current site
+    if (body.action === "copy" && r.personal) return json({ error: "Copying lists is for trade sites" }, 400);
+    return json(await listAction(r.scope, body, r.by));
   } catch (e) {
     return failed(e);
   }

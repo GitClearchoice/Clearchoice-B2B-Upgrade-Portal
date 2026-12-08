@@ -5,7 +5,7 @@ Like Bunnings: larger icons with bold words under them, and a new **Lists** icon
 | Who | Account icon | Lists icon | Cart icon |
 |---|---|---|---|
 | Logged out | **Sign in** (opens sign-in) | **Lists** → sign-in page | **Cart** |
-| Retail customer | **Account** | hidden (lists are for trade accounts) | **Cart** |
+| Retail customer | **Account** | **Lists** → their own lists on the cart page | **Cart** |
 | Trade buyer | **Account** | **Lists** → Company Management → Shopping lists | **Cart** |
 
 Theme: Enterprise (Clean Canvas), file `sections/header.liquid`. Done 7 Dec on a copy of the live theme (final version below; logged-out Sign in is a plain link like Lists, because Shopify's account component adds spacing that can't be styled). First make a backup: Online Store → Themes →
@@ -92,6 +92,8 @@ it all with the block below. (Everything else in the file stays.)
         if customer
           if customer.b2b?
             assign cc_lists_url = section.settings.lists_url | default: routes.account_url
+          else
+            assign cc_lists_url = routes.cart_url | append: '#cc-lists'
           endif
         else
           assign cc_lists_url = routes.account_login_url
@@ -151,7 +153,7 @@ and add this directly after it:
       "type": "url",
       "id": "lists_url",
       "label": "Lists icon link for trade buyers",
-      "info": "The Company Management page address with ?view=lists on the end. Logged-out visitors go to sign in; retail customers don't see the icon."
+      "info": "The Company Management page address with ?view=lists on the end. Logged-out visitors go to sign in; retail customers go to their own lists on the cart page."
     },
 ```
 
@@ -172,6 +174,6 @@ https://shopify.com/70151110968/account/pages/01a229a5-0c23-7e78-99f0-612a125dae
 - Trade buyer: Account · Lists · Cart; Lists opens Company Management on Shopping lists; the word Account opens
   Company Management (Shopify always opens the account on Orders, and that can't be changed, so this is the way round
   it); cart count in red.
-- Retail customer: Account · Cart.
+- Retail customer: Account · Lists · Cart; Lists opens their own lists on the cart page.
 - Phone: all fit on one line (smaller words).
 - If it looks wrong: Themes → your backup copy → Publish, or undo the file (Edit code → header.liquid → "Older versions").
