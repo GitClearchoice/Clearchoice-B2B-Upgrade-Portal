@@ -6,6 +6,7 @@ import { ShoppingLists } from './Lists.jsx';
 import { FeedbackLink } from './Feedback.jsx';
 import { MyOrders } from './Orders.jsx';
 import { appSession } from './appUrl.js';
+import { TradeOnly } from './TradeOnly.jsx';
 
 const PAGE_SIZE = 25;
 
@@ -141,7 +142,7 @@ function SiteBudgets({ tabs }) {
     );
   }
   if (!data.trade) {
-    return <s-page heading="Company Management"><s-text>This page is for trade customers.</s-text></s-page>;
+    return <s-page heading="Company Management"><TradeOnly /></s-page>;
   }
   // Other buyers (site managers): their sites' orders and shopping lists (budgets and managers are for the admin).
   if (!data.isAdmin) return <BuyerHome />;

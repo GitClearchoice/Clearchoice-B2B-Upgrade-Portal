@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { appSession } from './appUrl.js';
+import { TradeOnly } from './TradeOnly.jsx';
 
 const SHOW_SITES = 50;
 
@@ -44,7 +45,7 @@ export function ShoppingLists({ tabs }) {
     return (
       <s-page heading="Company Management">
         {tabs}
-        {error ? <s-banner tone="critical">{error}</s-banner> : data ? <s-text>Shopping lists are for trade customers.</s-text> : <s-text color="subdued">Loading…</s-text>}
+        {error ? <s-banner tone="critical">{error}</s-banner> : data ? <TradeOnly /> : <s-text color="subdued">Loading…</s-text>}
       </s-page>
     );
   }

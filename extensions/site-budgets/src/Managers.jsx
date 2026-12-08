@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { appSession } from './appUrl.js';
+import { TradeOnly } from './TradeOnly.jsx';
 
 const SHOW_SITES = 50;
 
@@ -37,7 +38,7 @@ export function SiteManagers({ tabs }) {
       </s-page>
     );
   }
-  if (!data.trade) return <s-page heading="Company Management"><s-text>This page is for trade customers.</s-text></s-page>;
+  if (!data.trade) return <s-page heading="Company Management"><TradeOnly /></s-page>;
   if (!data.isAdmin) {
     return (
       <s-page heading="Company Management" subheading={data.company}>

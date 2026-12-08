@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { appSession } from './appUrl.js';
+import { TradeOnly } from './TradeOnly.jsx';
 
 
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -55,7 +56,7 @@ export function MyOrders({ tabs, heading = 'My orders' }) {
     return (
       <s-page heading="Company Management">
         {tabs}
-        {error ? <s-banner tone="critical">{error}</s-banner> : data ? <s-text>This page is for trade customers.</s-text> : <s-text color="subdued">Loading…</s-text>}
+        {error ? <s-banner tone="critical">{error}</s-banner> : data ? <TradeOnly /> : <s-text color="subdued">Loading…</s-text>}
       </s-page>
     );
   }
