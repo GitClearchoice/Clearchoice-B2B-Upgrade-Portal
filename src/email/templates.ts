@@ -386,3 +386,51 @@ export function poAddedEmail(p: { companyName: string; siteName: string; unleash
     text: `${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nThe portal and the Shopify draft order already show the PO.`,
   };
 }
+
+export interface TradeApplicationDetails {
+  businessName: string;
+  abn: string;
+  contactName: string;
+  phone: string;
+  address: string;
+  sites: string;
+  monthlySpend: string;
+  message: string;
+  customerName: string;
+  customerEmail: string;
+  customerAdminUrl: string | null;
+}
+
+/** To Clearchoice staff: a retail customer applied for a trade account (reply goes straight to them). */
+export function tradeApplicationEmail(a: TradeApplicationDetails): Email {
+  const subject = `Trade account application: ${a.businessName}`;
+  const rows: [string, string | null | undefined][] = [
+    ["Business name", a.businessName],
+    ["ABN", a.abn],
+    ["Contact", a.contactName],
+    ["Phone", a.phone],
+    ["Email", a.customerEmail],
+    ["Business address", a.address],
+    ["Delivery sites", a.sites],
+    ["Estimated monthly spend", a.monthlySpend],
+    ["Online account", a.customerName !== a.contactName ? a.customerName : null],
+  ];
+  const table = `<table style="font-size:14px;margin:8px 0">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#777;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:3px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
+  const note = a.message ? `<blockquote style="margin:0 0 12px;padding:10px 14px;border-left:4px solid ${BRAND};background:#fafafa;white-space:pre-wrap">${esc(a.message)}</blockquote>` : "";
+  const button = a.customerAdminUrl
+    ? `<p style="margin:20px 0"><a href="${esc(a.customerAdminUrl)}" style="display:inline-block;padding:10px 22px;background:${BRAND};color:#fff;text-decoration:none;font-weight:bold;border-radius:999px">Open the customer in Shopify</a></p>`
+    : "";
+  const intro = "Applied from the Company Management page of their online account.";
+  return {
+    subject,
+    html: layout("Trade account application", `<p>${esc(intro)}</p>${table}${note}<p style="color:#777;font-size:13px">Reply to this email to answer the customer directly.</p>${button}`),
+    text: `${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}${a.message ? `\n\nMessage:\n${a.message}` : ""}\n\nReply to this email to answer the customer directly.${a.customerAdminUrl ? `\nCustomer: ${a.customerAdminUrl}` : ""}`,
+  };
+}
+
+/** To the customer: we've got their trade account application. */
+export function tradeApplicationReceivedEmail(p: { name: string; businessName: string }): Email {
+  const subject = "We've received your trade account application";
+  const body = `Hi ${p.name}, thanks for applying for a Clearchoice trade account for ${p.businessName}. Our team will review your application and be in touch shortly. If you have any questions in the meantime, reply to this email or call us on (02) 9557 0111.`;
+  return { subject, html: layout("Application received", `<p>${esc(body)}</p>`), text: body };
+}

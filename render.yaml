@@ -64,6 +64,9 @@ services:
       # Proof of delivery: Clearchoice addresses that get a copy of every POD (comma-separated).
       - key: POD_COPY_TO
         sync: false
+      # Optional: where "Apply here" trade account applications go (default STAFF_EMAIL).
+      - key: TRADE_APPLICATION_EMAIL
+        sync: false
       # The Company Management page in customer accounts (open it as a trade buyer and copy the address),
       # for "Add your PO number" in order emails. Without it the email links to the account home.
       - key: COMPANY_MANAGEMENT_URL
