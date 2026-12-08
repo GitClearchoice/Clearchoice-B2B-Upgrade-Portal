@@ -60,7 +60,13 @@ async function findSalesOrder(client: ReturnType<typeof unleashed>, orderNumber:
       return undefined;
     }
   };
-  return (await search({})) ?? (await search({ orderStatus: "Parked" })) ?? (await search({ orderStatus: "Backordered" }));
+  return (
+    (await search({})) ??
+    (await search({ orderStatus: "Completed" })) ??
+    (await search({ orderStatus: "Parked" })) ??
+    (await search({ orderStatus: "Backordered" })) ??
+    (await search({ orderStatus: "Placed" }))
+  );
 }
 
 export async function lookupDocket(raw: unknown): Promise<Docket> {
