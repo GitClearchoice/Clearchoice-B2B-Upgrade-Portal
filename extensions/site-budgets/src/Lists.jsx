@@ -112,7 +112,7 @@ function NewList({ siteId, onDone, onError }) {
   return (
     <s-box padding="base" border="base" borderRadius="base">
       <s-stack direction="block" gap="base">
-        <s-text-field label="List name, e.g. Weekly order" value={name} maxLength={80} onInput={(e) => setName(e.currentTarget.value)} />
+        <s-text-field label="List name, e.g. Weekly order, Carpet cleaning" value={name} maxLength={80} onInput={(e) => setName(e.currentTarget.value)} />
         <s-stack direction="inline" gap="base">
           <s-button variant="primary" loading={busy} onClick={save}>Create list</s-button>
         </s-stack>

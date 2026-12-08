@@ -731,7 +731,7 @@
             " <small>(" + l.items.length + " product" + (l.items.length === 1 ? "" : "s") + ")</small></label>";
         }).join("") +
         "<label><input type='radio' name='cc-list' value='new'" + (chosen === "new" ? " checked" : "") + "> New list</label>" +
-        "<input type='text' class='cc-list-new-name' maxlength='80' placeholder='List name, e.g. Weekly order' aria-label='New list name' data-new-name" + (chosen === "new" ? "" : " hidden") + ">" +
+        "<input type='text' class='cc-list-new-name' maxlength='80' placeholder='List name, e.g. Weekly order, Carpet cleaning' aria-label='New list name' data-new-name" + (chosen === "new" ? "" : " hidden") + ">" +
         "</fieldset>" +
         "<p class='cc-trade-order__error' role='alert' data-error hidden></p>" +
         "<div class='cc-list-actions'><button type='button' class='cc-btn cc-btn--primary' data-save>Add to list</button>" +
@@ -889,7 +889,7 @@
           "<div data-cc-list-items>" + listsHtml() + "</div>" +
           (cartEmpty ? "" :
           "<div class='cc-lists__new'><label for='cc-new-list'>Save this cart as a new list</label>" +
-          "<div class='cc-lists__new-row'><input id='cc-new-list' type='text' maxlength='80' placeholder='List name, e.g. Weekly order' data-new-name>" +
+          "<div class='cc-lists__new-row'><input id='cc-new-list' type='text' maxlength='80' placeholder='List name, e.g. Weekly order, Carpet cleaning' data-new-name>" +
           "<button type='button' class='cc-btn' data-save-cart>Save list</button></div></div>") + "</div>";
       }
       el.classList.toggle("is-expanded", expanded);
