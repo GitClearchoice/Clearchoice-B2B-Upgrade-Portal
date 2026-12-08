@@ -113,6 +113,7 @@ function SiteBudgets({ tabs }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
+  const [panel, setPanel] = useState(''); // '' | 'year' | 'orders'
 
   function load(next = params) {
     setLoading(true);
@@ -154,9 +155,18 @@ function SiteBudgets({ tabs }) {
         {error && <s-banner tone="critical">{error}</s-banner>}
         {notice && <s-banner tone="success">{notice}</s-banner>}
         <Approvals items={data.approvals} />
-        <Quarter data={data} loading={loading} onQuarter={(quarter) => change({ quarter })} onSaved={(msg) => { setNotice(msg); load(); }} onError={setError} />
-        <Year data={data} loading={loading} onFy={(fy) => change({ fy })} onSite={(site) => change({ site })} />
-        <Orders data={data} onSites={(ids) => change({ orderSites: ids.join(',') })} onDates={(from, to) => change({ from, to })} />
+        <s-query-container>
+          <s-stack direction="block" gap="large">
+            <Quarter data={data} loading={loading} onQuarter={(quarter) => change({ quarter })} onSaved={(msg) => { setNotice(msg); load(); }} onError={setError} />
+            {/* Year summary and order history as two cards side by side (stacked on a phone); a click opens it below. */}
+            <s-grid gridTemplateColumns={TWO_COLS} gap="base">
+              <YearCard data={data} active={panel === 'year'} onClick={() => setPanel(panel === 'year' ? '' : 'year')} />
+              <OrdersCard data={data} active={panel === 'orders'} onClick={() => setPanel(panel === 'orders' ? '' : 'orders')} />
+            </s-grid>
+            {panel === 'year' && <Year data={data} loading={loading} onFy={(fy) => change({ fy })} onSite={(site) => change({ site })} />}
+            {panel === 'orders' && <Orders data={data} onSites={(ids) => change({ orderSites: ids.join(',') })} onDates={(from, to) => change({ from, to })} />}
+          </s-stack>
+        </s-query-container>
       </s-stack>
     </s-page>
   );
@@ -225,21 +235,30 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
     .filter((s) => !overOnly || isOver(s))
     .filter((s) => words.every((w) => `${s.name} ${s.code || ''}`.toLowerCase().includes(w)));
   return (
-    <s-section heading={`Budgets: ${period(data.quarter.label).name}`}>
+    <s-section>
       <s-stack direction="block" gap="base">
-        <s-text color="subdued">{period(data.quarter.label).dates}</s-text>
-        <Toggle
-          summary={budgetSummary(data, () => { setOverOnly(true); setOpen(true); setShown(PAGE_SIZE); })}
-          open={open}
-          onToggle={() => setOpen(!open)}
-          showLabel={`Show sites (${data.sites.length})`}
-          hideLabel="Hide sites"
-        />
+        {/* BUDGETS / Q2 FY2027 / Oct – Dec 2026 on the left, Export and Import on the right. */}
+        <s-grid gridTemplateColumns={HEADER_COLS} gap="base" alignItems="start">
+          <s-stack direction="block" gap="small-300">
+            <s-text color="subdued" type="strong">BUDGETS</s-text>
+            <s-heading>{period(data.quarter.label).name}</s-heading>
+            <s-text color="subdued">{period(data.quarter.label).dates.replace('–', ' – ')}</s-text>
+          </s-stack>
+          <s-stack direction="inline" gap="base">
+            {data.budgetsExportUrl && <s-button href={data.budgetsExportUrl} target="_blank" variant="secondary">Export CSV</s-button>}
+            <s-button variant="primary" onClick={() => { setImporting(!importing); setOpen(true); }}>{importing ? 'Cancel import' : 'Import CSV'}</s-button>
+          </s-stack>
+        </s-grid>
+        {data.sites.length > 5 ? (
+          <Toggle
+            summary={budgetSummary(data, () => { setOverOnly(true); setOpen(true); setShown(PAGE_SIZE); })}
+            open={open}
+            onToggle={() => setOpen(!open)}
+            showLabel={`Show sites (${data.sites.length})`}
+            hideLabel="Hide sites"
+          />
+        ) : budgetSummary(data, () => setOverOnly(true))}
         {open && (<>
-        <s-stack direction="inline" gap="base" justifyContent="end">
-          {data.budgetsExportUrl && <s-button href={data.budgetsExportUrl} target="_blank" variant="secondary">Export CSV</s-button>}
-          <s-button variant="secondary" onClick={() => setImporting(!importing)}>{importing ? 'Cancel import' : 'Import CSV'}</s-button>
-        </s-stack>
         <PendingRequests items={data.siteRequests || []} onDone={onSaved} onError={onError} />
         {importing && (
           <s-box padding="base" border="base" borderRadius="base">
@@ -253,7 +272,7 @@ function Quarter({ data, loading, onQuarter, onSaved, onError }) {
         <s-text color="subdued">Monthly budgets per site, goods only (ex GST and freight). Orders that would go over a site's budget come to you for approval.</s-text>
         <s-stack direction="inline" gap="base">
           <s-button variant="secondary" disabled={loading} onClick={() => onQuarter(data.quarter.prev)}>‹ Previous quarter</s-button>
-          <s-button variant="secondary" disabled={loading} onClick={() => onQuarter(data.quarter.next)}>Next quarter ›</s-button>
+          <s-button variant="primary" disabled={loading} onClick={() => onQuarter(data.quarter.next)}>Next quarter ›</s-button>
         </s-stack>
         {overOnly && (
           <s-banner tone="critical">
@@ -382,7 +401,7 @@ function budgetSummary(data, onShowOver) {
       <s-text type="strong">{`${data.sites.length} site${data.sites.length === 1 ? '' : 's'}`}</s-text>
       {over ? (
         <>
-          <s-text type="strong">·</s-text>
+          <s-text color="subdued">|</s-text>
           {/* Red warning, clickable: opens the list showing only the sites over budget. */}
           <s-clickable onClick={onShowOver} accessibilityLabel={`Show the ${over} sites over budget`}>
             <s-stack direction="inline" gap="small-400" alignItems="center">
@@ -392,7 +411,8 @@ function budgetSummary(data, onShowOver) {
           </s-clickable>
         </>
       ) : null}
-      <s-text type="strong">{`· ${money(ordered)}${budget ? ` of ${money(budget)}` : ''} ordered in ${data.thisMonth.label}`}</s-text>
+      <s-text color="subdued">|</s-text>
+      <s-text type="strong">{`${money(ordered)}${budget ? ` of ${money(budget)}` : ''} ordered in ${data.thisMonth.label}`}</s-text>
     </s-stack>
   );
 }
@@ -432,40 +452,53 @@ function Site({ site, data, onSaved, onError }) {
     } catch (e) { onError(e.message); } finally { setBusy(false); }
   }
 
+  const left = over ? `Over by ${money(now.ordered - now.budget)}` : now.budget != null ? `${money(now.budget - now.ordered)} left` : null;
   return (
-    <s-box padding="base" border="base" borderRadius="base">
-      <s-stack direction="block" gap="small-200">
-        {/* Site details on the left; the two actions as small links on the right, lined up with the bottom lines. */}
-        <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="end">
+    <s-box padding="base" border="base" borderRadius="large">
+      <s-stack direction="block" gap="base">
+        {/* Icon tile | details | divider | actions (actions drop below the details on a phone). */}
+        <s-grid gridTemplateColumns={SITE_COLS} gap="base" alignItems="center">
+          <s-box background="subdued" padding="small-100" borderRadius="base">
+            <s-icon type="store" />
+          </s-box>
           <s-stack direction="block" gap="small-200">
-            <s-text type="strong">{site.name}{site.code ? ` · ${site.code}` : ''}</s-text>
-            {now.budget == null ? (
-              <s-text color="subdued">{data.thisMonth.label}: no budget set · {money(now.ordered)} ordered</s-text>
-            ) : (
-              <>
-                <s-text>{data.thisMonth.label}: {money(now.ordered)} of {money(now.budget)} ordered</s-text>
-                <s-progress value={Math.min(now.ordered, now.budget)} max={now.budget || 1} tone={over ? 'critical' : 'auto'} accessibilityLabel="Budget used this month" />
-                <s-paragraph>
-                  <s-text type="strong" tone="critical">{over ? `Over by ${money(now.ordered - now.budget)}` : `${money(now.budget - now.ordered)} left`}</s-text>
-                  {now.awaiting ? <s-text color="subdued">{` · ${money(now.awaiting)} waiting for approval`}</s-text> : null}
-                </s-paragraph>
-              </>
+            <s-grid gridTemplateColumns="1fr auto" gap="small-200" alignItems="start">
+              <s-stack direction="block" gap="small-400">
+                <s-text type="strong">{site.name}{site.code ? ` - ${site.code}` : ''}</s-text>
+                <s-text>
+                  {now.budget == null
+                    ? `${data.thisMonth.label}: no budget set · ${money(now.ordered)} ordered`
+                    : `${data.thisMonth.label}: ${money(now.ordered)} of ${money(now.budget)} ordered`}
+                </s-text>
+              </s-stack>
+              {left ? <s-badge tone={over ? 'critical' : 'neutral'}>{left}</s-badge> : <s-text />}
+            </s-grid>
+            {now.budget != null && (
+              <s-progress value={Math.min(now.ordered, now.budget)} max={now.budget || 1} tone={over ? 'critical' : 'auto'} accessibilityLabel="Budget used this month" />
             )}
+            {now.awaiting ? <s-text color="subdued">{`${money(now.awaiting)} waiting for approval`}</s-text> : null}
             {/* Labels in bold, amounts in the normal (black) text colour. */}
             <s-paragraph>
               <s-text type="strong">Every month:</s-text> <s-text color="base">{site.default == null ? 'not set' : money(site.default)}</s-text>
               {data.quarter.months.map((m, i) => (
                 <Fragment key={m.key}>
-                  {' · '}
+                  {' • '}
                   <s-text type="strong">{m.label}:</s-text> <s-text color="base">{site.effective[i] == null ? '–' : money(site.effective[i])}</s-text>
                 </Fragment>
               ))}
             </s-paragraph>
           </s-stack>
+          <s-divider direction="block" />
           {!mode ? (
-            <s-stack direction="block" gap="small-200" alignItems="end">
-              <s-link onClick={startEdit}>Edit budgets</s-link>
-              <s-link onClick={() => setMode('close')}>We no longer use this site</s-link>
+            <s-stack direction="block" gap="base">
+              <s-stack direction="inline" gap="small-300" alignItems="center">
+                <s-icon type="edit" size="small" />
+                <s-link onClick={startEdit}>Edit budget</s-link>
+              </s-stack>
+              <s-stack direction="inline" gap="small-300" alignItems="center">
+                <s-icon type="disabled" size="small" />
+                <s-link onClick={() => setMode('close')}>We no longer use this site</s-link>
+              </s-stack>
             </s-stack>
           ) : (
             <s-text />
@@ -502,6 +535,60 @@ function Site({ site, data, onSaved, onError }) {
   );
 }
 
+// Layouts: wide screens first, then (after the comma) what a phone gets. Needs an <s-query-container> above.
+const TWO_COLS = '@container (inline-size < 600px) 1fr, 1fr 1fr';
+const HEADER_COLS = '@container (inline-size < 600px) 1fr, 1fr auto';
+const SITE_COLS = '@container (inline-size < 600px) auto 1fr, auto 1fr auto auto';
+
+// A clickable summary card with an icon tile (Year summary, Order history).
+function Card({ icon, title, sub, lines, active, onClick }) {
+  return (
+    <s-clickable onClick={onClick} accessibilityLabel={`${active ? 'Hide' : 'Show'} ${title}`}>
+      <s-box padding="base" border="base" borderRadius="large" blockSize="100%">
+        <s-grid gridTemplateColumns="auto 1fr auto" gap="base" alignItems="center">
+          <s-box background="subdued" padding="small-100" borderRadius="base">
+            <s-icon type={icon} />
+          </s-box>
+          <s-stack direction="block" gap="small-400">
+            <s-text type="strong">{title}</s-text>
+            {sub ? <s-text color="subdued">{sub}</s-text> : null}
+            {lines}
+          </s-stack>
+          <s-icon type={active ? 'chevron-down' : 'chevron-right'} />
+        </s-grid>
+      </s-box>
+    </s-clickable>
+  );
+}
+
+function YearCard({ data, active, onClick }) {
+  const y = data.year;
+  return (
+    <Card
+      icon="calendar"
+      title={`Year summary: ${period(y.label).name}`}
+      sub={period(y.label).dates.replace('–', ' – ')}
+      lines={<s-text type="strong">{`${money(y.totals.budget)} budget  |  ${money(y.totals.ordered)} ordered`}</s-text>}
+      active={active}
+      onClick={onClick}
+    />
+  );
+}
+
+function OrdersCard({ data, active, onClick }) {
+  const total = data.orders.reduce((t, o) => t + o.goodsExGst, 0);
+  const range = data.orderRange;
+  return (
+    <Card
+      icon="order"
+      title={`Order history: ${range ? 'chosen dates' : period(data.year.label).name}`}
+      sub={`${data.orders.length}${data.orders.length === 200 ? '+' : ''} order${data.orders.length === 1 ? '' : 's'} · ${money(total)} ex GST`}
+      active={active}
+      onClick={onClick}
+    />
+  );
+}
+
 function SiteSelect({ data, onSite }) {
   return (
     <s-select label="Site" value={data.year.site ?? ''} onChange={(e) => onSite(e.currentTarget.value)}>
@@ -519,13 +606,11 @@ function period(label = '') {
 
 function Year({ data, loading, onFy, onSite }) {
   const y = data.year;
-  const [open, setOpen] = useState(false); // collapsed on load, like Budgets and Order history
   return (
     <s-section heading={`Year summary: ${period(y.label).name}`}>
       <s-stack direction="block" gap="base">
         <s-text color="subdued">{period(y.label).dates}</s-text>
-        <Toggle summary={`${money(y.totals.budget)} budget · ${money(y.totals.ordered)} ordered`} open={open} onToggle={() => setOpen(!open)} showLabel="Show year" />
-        {open && (<>
+        {(<>
         <s-stack direction="inline" gap="base">
           <s-button variant="secondary" disabled={loading} onClick={() => onFy(y.prev)}>‹ Previous year</s-button>
           <s-button variant="secondary" disabled={loading} onClick={() => onFy(y.next)}>Next year ›</s-button>
@@ -555,7 +640,7 @@ function Year({ data, loading, onFy, onSite }) {
 }
 
 function Orders({ data, onSites, onDates }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState(false);
   const range = data.orderRange;
@@ -584,13 +669,7 @@ function Orders({ data, onSites, onDates }) {
     <s-section heading={`Order history: ${range ? 'chosen dates' : period(data.year.label).name}`}>
       <s-stack direction="block" gap="base">
         <s-text color="subdued">{range ? range.label : period(data.year.label).dates}{scope ? ` · ${scope}` : ''}</s-text>
-        <Toggle
-          summary={`${data.orders.length}${data.orders.length === 200 ? '+' : ''} order${data.orders.length === 1 ? '' : 's'} · ${money(total)} ex GST`}
-          open={open}
-          onToggle={() => setOpen(!open)}
-          showLabel="Show orders"
-          hideLabel="Hide orders"
-        />
+        <s-text type="strong">{`${data.orders.length}${data.orders.length === 200 ? '+' : ''} order${data.orders.length === 1 ? '' : 's'} · ${money(total)} ex GST`}</s-text>
         <s-stack direction="inline" gap="base">
           {data.exportUrl && <s-button href={data.exportUrl} target="_blank" variant="secondary">Download CSV</s-button>}
           <s-button variant="secondary" onClick={() => { setPicking(!picking); setDating(false); }}>{picking ? 'Close site filter' : 'Filter by sites'}</s-button>
