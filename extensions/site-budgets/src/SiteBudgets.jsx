@@ -336,10 +336,9 @@ function RequestSite({ onDone, onError }) {
           <s-text-field label="Postcode" value={f.postcode} onInput={set('postcode')} maxLength={4} />
         </s-grid>
         <s-text-field label="Site code (your own reference, optional)" value={f.siteCode} onInput={set('siteCode')} />
-        <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-          <s-text-field label="Site contact" required value={f.contactName} onInput={set('contactName')} />
-          <s-phone-field label="Contact phone" required value={f.contactPhone} onInput={set('contactPhone')} />
-        </s-grid>
+        {/* One under the other: side by side, the phone field's country picker squeezes the boxes on a phone. */}
+        <s-text-field label="Site contact" required value={f.contactName} onInput={set('contactName')} />
+        <s-phone-field label="Contact phone" required value={f.contactPhone} onInput={set('contactPhone')} />
         <s-text-area label="Delivery notes, e.g. dock, hours (optional)" value={f.deliveryNotes} onInput={set('deliveryNotes')} />
         <s-number-field label="Monthly budget, $ ex GST (optional)" min={0} step={1} value={f.monthlyBudget} onInput={set('monthlyBudget')} />
         {people.length > 0 && (
