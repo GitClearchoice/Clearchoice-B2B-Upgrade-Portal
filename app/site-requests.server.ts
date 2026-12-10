@@ -28,9 +28,23 @@ export interface SiteRequestInput {
   managerIds?: string[];
 }
 
+/** Who is asking: a trade buyer, or the head-office admin of a company with no sites yet. */
+export interface SiteRequester {
+  companyId: string;
+  companyName: string;
+  name: string;
+  email: string | null;
+  /** The company's Unleashed customer code, if it has one. */
+  customerCode: string | null;
+}
+
+export const requesterOf = (b: BuyerContext): SiteRequester => ({
+  companyId: b.companyId, companyName: b.companyName, name: b.name, email: b.email, customerCode: b.site.customerCode,
+});
+
 const clean = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
 
-export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, buyer: BuyerContext, f: SiteRequestInput) {
+export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, buyer: SiteRequester, f: SiteRequestInput) {
   const siteName = clean(f.siteName, 100);
   const address1 = clean(f.address1);
   const suburb = clean(f.suburb, 100);
@@ -61,7 +75,7 @@ export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, b
       shop,
       companyId: buyer.companyId,
       companyName: buyer.companyName,
-      customerCode: buyer.site.customerCode,
+      customerCode: buyer.customerCode,
       requestedBy: buyer.name,
       requestedEmail: buyer.email,
       siteName,
@@ -83,7 +97,7 @@ export async function createSiteRequest(shop: string, shopify: ShopifyGraphql, b
   if (staff) {
     const e = siteRequestEmail({
       companyName: buyer.companyName,
-      customerCode: buyer.site.customerCode,
+      customerCode: buyer.customerCode,
       requestedBy: `${buyer.name}${buyer.email ? ` <${buyer.email}>` : ""}`,
       siteName,
       address: [address1, req.address2, `${suburb} ${state} ${postcode}`].filter((x): x is string => !!x),
@@ -155,7 +169,8 @@ export async function completeSiteRequests(shop: string, shopify: ShopifyGraphql
         const requester = r.requestedEmail ? (await findApprovers(orderDeps(shopify), companyId)).find((a) => a.email.toLowerCase() === r.requestedEmail!.toLowerCase()) : undefined;
         const scoped = [...managers, ...(requester?.contactId ? [requester.contactId] : [])];
         await addSiteToHeadOfficeAdmins(shopify, companyId, scoped, site.locationId);
-        const ids = [...new Set([...managers, ...ho.extra.filter((e) => !e.sites || scoped.includes(e.id)).map((e) => e.id)])];
+        // The main head-office admin too: for a company's first site nobody has location access yet.
+        const ids = [...new Set([...managers, ...(ho.mainId ? [ho.mainId] : []), ...ho.extra.filter((e) => !e.sites || scoped.includes(e.id)).map((e) => e.id)])];
         const granted = await grantSiteAccess(shopify, companyId, ids, site.locationId);
         if (granted.length) applied.push(`Site managers: ${granted.join(", ")}`);
         await prisma.siteRequest.update({ where: { id: r.id }, data: { status: "done", locationId: site.locationId, completedAt: new Date() } });

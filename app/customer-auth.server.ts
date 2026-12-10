@@ -16,6 +16,11 @@ export interface CustomerContext {
   adminSites: string[] | null;
   /** A company contact who can't use the portal yet (no open sites linked to Unleashed): why, for the customer. */
   problem: string | null;
+  /**
+   * A company contact with no usable sites yet (e.g. a new company): enough to let its head-office admin
+   * request the first site. null otherwise.
+   */
+  pending: { companyId: string; companyName: string; name: string; email: string | null; customerCode: string | null; isAdmin: boolean } | null;
 }
 
 export async function customerContext(request: Request): Promise<CustomerContext> {
@@ -38,13 +43,27 @@ export async function customerContext(request: Request): Promise<CustomerContext
   }
   let buyer: BuyerContext | null = null;
   let problem: string | null = null;
+  let pending: CustomerContext["pending"] = null;
   try {
     buyer = buyerContext(data);
   } catch (e) {
     if (!(e instanceof BuyerError)) throw e;
-    const company = data.customer?.companyContactProfiles[0]?.company.name;
+    const profile = data.customer?.companyContactProfiles[0];
+    const company = profile?.company.name;
     problem = `Your login is linked to ${company ?? "a trade account"}, but no delivery sites are set up for you yet.`;
     console.warn(`[customer] ${id}: ${e.message}`);
+    if (profile && data.customer) {
+      const email = data.customer.email?.emailAddress ?? null;
+      const scope = email ? await headOfficeScope(orderDeps(shopify), profile.company.id, email, []).catch(() => null) : null;
+      pending = {
+        companyId: profile.company.id,
+        companyName: profile.company.name,
+        name: data.customer.displayName,
+        email,
+        customerCode: profile.company.code?.value?.trim() || null,
+        isAdmin: !!scope && !scope.sites,
+      };
+    }
   }
   let isAdmin = false;
   let adminSites: string[] | null = null;
@@ -53,7 +72,7 @@ export async function customerContext(request: Request): Promise<CustomerContext
     isAdmin = !!scope;
     adminSites = scope?.sites ?? null;
   }
-  return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin, adminSites, problem };
+  return { cors: cors as (r: Response) => Response, shop, shopify, buyer, isAdmin, adminSites, problem, pending };
 }
 
 export function json(body: unknown, status = 200) {

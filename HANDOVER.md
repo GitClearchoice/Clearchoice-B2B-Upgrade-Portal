@@ -280,3 +280,5 @@ Pricing order, mirroring Unleashed:
 4. Budgets, approvals, emails
 5. Site budgets page and reports
 6. Staging tests (incl. retail orders still importing via the Unleashed Shopify app, trade orders arriving via the API, no duplicates) → production
+
+**First site for a company with no sites (10 Dec).** A company contact with no open, Unleashed-linked sites gets `pending` from `customerContext`. If they are the company's all-sites head-office admin, Company Management shows "Your company has no delivery sites yet" with the normal Request a new site form (`canRequestSite` from `/customer/budgets`; only request-site / cancel-request are allowed). The staff email says when the company has no Unleashed customer code: staff create the Unleashed customer with the address and set the company metafield `unleashed.customer_code`, so the daily site sync brings the site in. `completeSiteRequests` then also gives the main head-office admin location access (nobody has any for a first site).

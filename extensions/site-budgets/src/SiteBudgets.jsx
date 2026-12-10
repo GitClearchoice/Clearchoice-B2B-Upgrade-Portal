@@ -141,6 +141,22 @@ function SiteBudgets({ tabs }) {
       </s-page>
     );
   }
+  if (!data.trade && data.canRequestSite) {
+    // A company with no delivery sites yet: its head-office admin can ask for the first one.
+    return (
+      <s-page heading="Company Management" subheading={data.company}>
+        <s-stack direction="block" gap="large">
+          {error && <s-banner tone="critical">{error}</s-banner>}
+          {notice && <s-banner tone="success">{notice}</s-banner>}
+          <s-banner tone="info" heading="Your company has no delivery sites yet">
+            Request your first site below. Clearchoice sets it up and emails you when you can order for it.
+          </s-banner>
+          <PendingRequests items={data.siteRequests || []} onDone={(msg) => { setNotice(msg); load(); }} onError={setError} />
+          <RequestSite onDone={(msg) => { setNotice(msg); load(); }} onError={setError} />
+        </s-stack>
+      </s-page>
+    );
+  }
   if (!data.trade) {
     return <s-page heading="Company Management"><TradeOnly problem={data.problem} /></s-page>;
   }

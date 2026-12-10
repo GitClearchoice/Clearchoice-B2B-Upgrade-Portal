@@ -260,6 +260,7 @@ export interface SiteRequestDetails {
 export function siteRequestEmail(r: SiteRequestDetails): Email {
   const subject = `New site requested: ${r.companyName} – ${r.siteName}`;
   const intro = `${r.requestedBy} has asked for a new delivery site. Please add it to the customer's Delivery tab in Unleashed${r.customerCode ? ` (customer ${r.customerCode})` : ""}, using the site name below as the address name. The portal picks it up at the next site sync (or Site budgets → "Update sites from Unleashed now") and then applies the site code, budget and site managers below automatically.`;
+  const unlinked = r.customerCode ? "" : " This company isn't linked to an Unleashed customer yet (it has no sites in the portal): set up the customer in Unleashed with this delivery address, then link the company to it in Shopify (company metafield Unleashed customer code = the Unleashed customer code) so the daily site sync brings its sites in.";
   const rows: [string, string | null | undefined][] = [
     ["Site name", r.siteName],
     ["Address", r.address.join(", ")],
@@ -272,8 +273,8 @@ export function siteRequestEmail(r: SiteRequestDetails): Email {
   const table = `<table style="font-size:14px;margin:8px 0">${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#777;white-space:nowrap;vertical-align:top">${k}</td><td style="padding:3px 0"><b>${esc(v)}</b></td></tr>`).join("")}</table>`;
   return {
     subject,
-    html: layout("New site requested", `<p>${esc(intro)}</p>${table}`),
-    text: `${intro}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}`,
+    html: layout("New site requested", `<p>${esc(intro + unlinked)}</p>${table}`),
+    text: `${intro}${unlinked}\n\n${rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n")}`,
   };
 }
 
