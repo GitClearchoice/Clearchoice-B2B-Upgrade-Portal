@@ -328,8 +328,8 @@ function RequestSite({ onDone, onError }) {
         <s-text-field label="Site name" value={f.siteName} onInput={set('siteName')} />
         <s-text-field label="Street address" value={f.address1} onInput={set('address1')} />
         <s-text-field label="Address line 2 (optional)" value={f.address2} onInput={set('address2')} />
-        <s-grid gridTemplateColumns="1fr auto auto" gap="base">
-          <s-text-field label="Suburb" value={f.suburb} onInput={set('suburb')} />
+        <s-text-field label="Suburb" value={f.suburb} onInput={set('suburb')} />
+        <s-grid gridTemplateColumns="1fr 1fr" gap="base">
           <s-select label="State" value={f.state} onChange={set('state')}>
             {STATES.map((st) => <s-option key={st} value={st}>{st}</s-option>)}
           </s-select>
